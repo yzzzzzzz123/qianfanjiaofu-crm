@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from sample_diff import changes as sample_changes
 from prototype import (PROJECT, REPO, SITE, PAGE, SECTIONS, CAPSULE, blocks, join, make, outline,
                        section, sha, unwrap, wrap)
 
@@ -30,16 +31,15 @@ def github(repo):
         git(repo,'-c','http.sslBackend=openssl','-c','http.version=HTTP/1.1',*args)
     return git(repo,'rev-parse','FETCH_HEAD^{commit}').decode().strip()
 
-def render_from_git(repo,rev,temp,sample_time=None):
+def render_from_git(repo,rev,temp):
     target=temp/rev
     if not target.exists():
         target.mkdir()
-        blob=git(repo,'archive',rev,'workspace','local','app')
+        blob=git(repo,'archive',rev,'workspace','local','app','preview/index.html')
         with tarfile.open(fileobj=io.BytesIO(blob)) as archive:
             if any(not (item.isfile() or item.isdir()) for item in archive):raise ValueError('源码归档包含链接')
             archive.extractall(target,filter='data')
-    sample_time=sample_time or git(repo,'show','-s','--format=%cI',rev).decode().strip()
-    return make(target,rev,temp,sample_time)
+    return make(target,rev)
 
 def merge(name,base,product,upstream,temp):
     if base==upstream or product==upstream:return product
@@ -60,6 +60,9 @@ def rebase(edited,original,remote,temp):
         if value is not None:result[name]=value
     outer=merge('原型公共外壳',outline(original),outline(edited),outline(remote),temp)
     sections={}
+    sample=json.loads(section(edited,'qf-demo'))
+    if sample.get('savedDatabase') and sample.get('schema')!=json.loads(section(remote,'qf-demo')).get('schema'):
+        raise ValueError('GitHub 已更新工作台表结构。请先在新的基准 HTML 上重放产品修改稿的样例操作并导出副本，再核对改稿。')
     for key in ('qf-demo','qf-assets'):
         values=[section(source,key) for source in (original,edited,remote)]
         if len(set(values))==3:
@@ -160,15 +163,7 @@ def main():
         if revision==old:
             remote=original;current=edited;html_bytes=given
         else:
-            remote=render_from_git(repo,revision,temp,meta['snapshotDate']+'T12:00:00+08:00')
-            fixture_inputs=['app','local','skill/delivery-crm-offline-handoff/scripts/capture.cjs']
-            changed=git(repo,'diff','--name-only',old,revision,'--',*fixture_inputs).decode().splitlines()
-            # Adding the exporter to an existing application did not change the captured business views.
-            capture='skill/delivery-crm-offline-handoff/scripts/capture.cjs'
-            if changed==[capture] and not git(repo,'ls-tree','--name-only',old,'--',capture):changed=[]
-            if not changed:
-                from prototype import section_regex
-                remote=section_regex('qf-demo').sub(lambda m:m[1]+section(original,'qf-demo')+m[3],remote)
+            remote=render_from_git(repo,revision,temp)
             current=rebase(edited,original,remote,temp)
             html_bytes=wrap(current,remote).encode()
         target=blocks(current);known=blocks(remote)
@@ -184,13 +179,16 @@ def main():
             html_bytes=given
             auxiliary.append('整页重写，待映射到工作台；以随附页面及逐项 REQ 为准')
         has_changes=bool(paths or extra or auxiliary)
+        examples=sample_changes(remote,current) if 'qf-demo' in auxiliary else {}
         print(json.dumps({'github_main':revision,'prototype_base':old,'source_paths':paths,'prototype_shell_changed':bool(extra),
-                          'changed_data_or_assets':auxiliary,'html_sha256':sha(html_bytes)},ensure_ascii=False))
+                          'changed_data_or_assets':auxiliary,'sample_rows':{k:len(v) for k,v in examples.items()},
+                          'html_sha256':sha(html_bytes)},ensure_ascii=False))
         if args.mode=='inspect':
             if args.out:
                 args.out.mkdir(parents=True,exist_ok=True)
                 (args.out/'源码差异.patch').write_bytes(patch.encode())
                 (args.out/'原型外壳差异.patch').write_text(''.join(extra),'utf-8')
+                if examples:(args.out/'样例业务差异.json').write_text(json.dumps(examples,ensure_ascii=False,indent=2),'utf-8')
                 if standalone:
                     (args.out/'整页重写说明.txt').write_text('原始 Git '+old+'；已取回 main '+revision+'。修改稿已整体重写，按页面操作流程对照同批原始 HTML。', 'utf-8')
             return
@@ -213,6 +211,8 @@ def main():
         if extra:parts+=['### 单文件原型外壳差异','以下是原型层变更，实施 Agent 按需求映射回工作台。',fenced('diff',''.join(extra))]
         if standalone:parts+=['### 整页重写','随附 HTML 按产品同事提供的原字节交付。原型结构已重新设计，实际产品需求以逐项 REQ 和操作效果为准；接收方需在上述 GitHub 基线上实现。']
         elif auxiliary:parts+=['### 示例数据和离线资源','已变动 '+', '.join(auxiliary)+'。从随附 HTML 的同名段核对目标效果，示例数据仅供验收。']
+        if examples:parts+=['### 浏览器中保存的样例操作','下列样例差异供复现产品场景。正式功能以逐项需求为准。\n\n'+
+                            '\n'.join('- '+table+'，'+str(len(rows))+' 条记录变化' for table,rows in examples.items())]
         parts+=['## 数据、接口与上线验收',
           '逐条核对本地实现的页面、API、数据字段、岗位范围与失败反馈。需要迁移时先用服务器自己的备份演练，保留真实项目、工时、分期、附件和身份。离线样例仅用于查看产品设计。',
           '按本项目约定运行隔离测试，并验证管理员与项目经理的实际操作范围。涉及保存时检查成功、失败、拒绝和刷新后的结果。发布后在 /qfjiaofu-crm/ 核对相应页面和接口，再记录 GitHub 最终提交。',

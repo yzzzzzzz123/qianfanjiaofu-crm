@@ -50,44 +50,58 @@
   }
   document.title=layout.title;
   document.body.prepend(...[...layout.body.childNodes].map(node=>document.importNode(node,true)));
-  const mark=document.createElement('span');mark.className='offline-label';mark.textContent='离线原型 · 示例数据';mark.title='示例日期 '+snapshot.date;
-  document.querySelector('.top-actions')?.prepend(mark);
-  const roles=snapshot.roles, storeKey='qfjiaofu-offline-role:'+location.pathname;
-  let id='owner';
-  try{id=sessionStorage.getItem(storeKey)||id;}catch{}
-  if(!Object.hasOwn(roles,id))id='owner';
-  function answer(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8'}});}
-  function unavailable(){return answer({error:'此操作需要服务端处理。当前是离线产品原型。',code:'OFFLINE_PREVIEW'},501);}
-  globalThis.fetch=async(input,options={})=>{
-    const url=new URL(typeof input==='string'?input:input.url,'https://snapshot.invalid/');
-    const method=(options.method||input.method||'GET').toUpperCase(), path=url.pathname;
-    if(url.origin!=='https://snapshot.invalid')return unavailable();
-    if(path==='/api/auth/session' && method==='GET')return answer({authenticated:true,mode:'local',user:roles[id].user,
-      developer:{activeId:id,targets:Object.values(roles).map(view=>view.user)}});
-    if(path==='/api/auth/switch' && method==='POST'){
-      const next=JSON.parse(options.body).targetId;
-      if(!Object.hasOwn(roles,next))return answer({error:'未知的示例视角'},400);
-      try{sessionStorage.setItem(storeKey,next);}catch{return answer({error:'浏览器未允许保存示例视角'},409);}
-      id=next;return answer({});
-    }
-    if(method!=='GET')return unavailable();
-    const replies=roles[id].responses;
-    if(Object.hasOwn(replies,path+url.search))return answer(replies[path+url.search]);
-    if(path==='/api/workspace/workhours' && replies[path]){
-      const result=structuredClone(replies[path]);
-      const q=url.searchParams;
-      result.rows=result.rows.filter(row=>(!q.get('from')||row.date>=q.get('from'))&&(!q.get('to')||row.date<=q.get('to'))&&
-        (!q.get('member')||row.memberId===q.get('member'))&&(!q.get('project')||row.projectId===q.get('project'))&&(!q.get('kind')||row.workType===q.get('kind')));
-      return answer(result);
-    }
-    if(path==='/api/workspace/workhours/analysis' && replies[path]){
-      // The stored analysis belongs to the capture date. Other periods need a backend recalculation.
-      const q=url.searchParams, report=replies[path];
-      if([...q].some(([k,v])=>k!=='date'&&k!=='from'&&k!=='to'||!['',String(report[k])].includes(v)))return unavailable();
-      return answer(report);
-    }
-    return Object.hasOwn(replies,path)&&!url.search?answer(replies[path]):unavailable();
+  for(const file of ['sql-wasm.js','sha256.min.js','backend.js','engine.js']){
+    await new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=assets['offline/'+file];script.onload=resolve;script.onerror=()=>reject(Error('无法加载 '+file));
+      document.head.append(script);
+    });
+  }
+  const demo=await openDeliveryDemo(snapshot,assets);
+  globalThis.fetch=demo.fetch;
+  const menu=document.createElement('details');menu.className='offline-menu';
+  const mark=document.createElement('summary');mark.textContent='离线样例';
+  mark.title='样例日期 '+snapshot.date+'。修改保存在当前浏览器。钉钉授权、同步和旧表写回使用模拟服务。';
+  const tools=document.createElement('div'),note=document.createElement('small');
+  note.textContent='初始 '+Object.keys(snapshot.projects).length+' 个虚构项目 · '+snapshot.date+'。钉钉和旧表使用模拟服务。';
+  const reset=document.createElement('button');reset.type='button';reset.textContent='还原样例';
+  reset.onclick=()=>{if(confirm('还原此原型的初始样例？本浏览器保存的演示改动会被清除。'))demo.reset().catch(e=>alert(e.message));};
+  const exportButton=document.createElement('button');exportButton.type='button';exportButton.textContent='导出样例副本';
+  exportButton.title='选择当前打开的 HTML 原件，将页面里改好的样例一起保存到新 HTML。';
+  const picker=document.createElement('input');picker.type='file';picker.accept='.html';picker.hidden=true;
+  exportButton.onclick=()=>{picker.value='';picker.click();};
+  picker.onchange=async()=>{
+    const file=picker.files[0];if(!file)return;
+    try{
+      const raw=await file.text(),doc=new DOMParser().parseFromString(raw,'text/html');
+      for(const id of ['qf-meta','qf-demo','qf-assets','qf-original']){
+        if(doc.getElementById(id)?.textContent!==document.getElementById(id).textContent)throw Error('请选择当前打开的同一份离线 HTML。');
+      }
+      const originals=[...doc.querySelectorAll('script[data-file]')];
+      if(originals.length!==source.size || originals.some(el=>el.textContent!==document.querySelector('script[data-file="'+CSS.escape(el.dataset.file)+'"]').textContent))throw Error('文件源码已修改，请先重新打开该文件。');
+      const savedDatabase=await demo.exportSample();
+      const updated=JSON.stringify({...snapshot,savedDatabase}).replaceAll('<','\\u003c');
+      const tag='<'+'script id="qf-demo" type="application/json">',start=raw.indexOf(tag)+tag.length;
+      const end=raw.indexOf('<'+'/script>',start);
+      if(start<tag.length||end<start)throw Error('找不到可更新的样例区。');
+      const a=document.createElement('a'),url=URL.createObjectURL(new Blob([raw.slice(0,start),updated,raw.slice(end)],{type:'text/html;charset=utf-8'}));
+      a.href=url;a.download=file.name.replace(/\.html$/i,'')+'-样例.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }catch(e){alert('未能导出样例副本：'+e.message);}
   };
+  menu.append(mark,tools);tools.append(note,exportButton,reset,picker);
+  document.querySelector('.top-actions')?.prepend(menu);
+  document.addEventListener('click',event=>{
+    if(!menu.contains(event.target))menu.open=false;
+    if(event.target.closest('.auth-panel .auth-primary,.auth-panel .auth-secondary')){
+      event.preventDefault();event.stopImmediatePropagation();
+      demo.fetch('/api/offline/login',{method:'POST'}).then(()=>location.reload());
+    }
+  },true);
+  const authGate=document.getElementById('auth-root');
+  if(authGate)new MutationObserver(()=>{
+    const primary=authGate.querySelector('.auth-primary'),note=authGate.querySelector('.auth-footnote');
+    if(primary&&note&&note.textContent!=='离线样例 · 点击登录即可模拟企业身份核验')note.textContent='离线样例 · 点击登录即可模拟企业身份核验';
+  }).observe(authGate,{childList:true,subtree:true});
   // The product's original URL helper stays editable and exportable. file:// uses this local transport.
   globalThis.__deliveryOfflineURL=p=>p.startsWith('workspace/')?resource(p):p?'/'+p.replace(/^\//,''):location.pathname;
   const imports={};

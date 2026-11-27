@@ -5,10 +5,10 @@ import hashlib
 import html
 import json
 import mimetypes
-import os
 import re
-import subprocess
 from pathlib import Path, PurePosixPath
+
+from full_workspace import resources
 
 HERE = Path(__file__).resolve().parent
 PROJECT = 'qianfanjiaofu-crm'
@@ -65,7 +65,7 @@ def join(outline_text, sources, sections):
     for key,value in sections.items():
         result=result.replace('@@'+key+'@@',value)
     return result
-def make(root,revision,temp,sample_time):
+def make(root,revision):
     assets={}
     sources={}
     def read(name):
@@ -85,15 +85,15 @@ def make(root,revision,temp,sample_time):
         sources[key]=read(key).decode('utf-8-sig').replace('\r\n','\n')
     vendor='app/public/vendor/xlsx.mini.min.js'
     assets[vendor]='data:text/javascript;base64,'+base64.b64encode(read(vendor)).decode()
-    env={**os.environ,'TMP':str(temp),'TEMP':str(temp),'TMPDIR':str(temp),'NODE_NO_WARNINGS':'1'}
-    samples=json.loads(subprocess.check_output(['node',str(HERE/'capture.cjs'),str(root),sample_time],env=env))
+    samples,offline_assets=resources(root)
+    assets.update(offline_assets)
     meta={'project':PROJECT,'repository':REPO,'branch':'main','baseline':revision,'site':SITE,
-          'entry':'workspace/index.html','data':'synthetic-fixture','snapshotDate':samples['date']}
+          'entry':'workspace/index.html','data':samples['kind'],'snapshotDate':samples['date']}
     header="""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: data:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>千帆交付 CRM · 离线产品原型</title>
-<style>.offline-label{font:12px system-ui;color:#556578;white-space:nowrap}@media(max-width:700px){.offline-label{font-size:10px}}</style>
+<style>.offline-menu{position:relative;font:12px system-ui;color:#34475e}.offline-menu summary{cursor:pointer;white-space:nowrap;padding:5px}.offline-menu>div{position:absolute;z-index:45;right:0;top:100%;width:210px;background:white;border:1px solid #d6e0ec;padding:12px;border-radius:8px;box-shadow:0 5px 24px #182a461c}.offline-menu small{display:block;line-height:1.7;margin-bottom:8px}.offline-menu button{cursor:pointer;color:#274469;background:white;border:1px solid #c7d3e2;border-radius:5px;padding:5px 8px;margin:2px}.offline-menu button:hover{background:#f0f5fb}@media(max-width:530px){.top-actions>.offline-menu{grid-column:1/-1;grid-row:3;justify-self:start}.offline-menu>div{left:0;right:auto}}</style>
 <!-- 编辑方法：用文本编辑器或本地 Agent 直接修改本 HTML。搜索 data-file="workspace/index.html" 改页面结构，
 data-file="workspace/shell.js" 改导航，其他模块以真实源码路径标记。保存后刷新查看。
 改交互时可添加同目录 JS / CSS 源码段并从现有模块引用。qf-demo 只放虚构数据。

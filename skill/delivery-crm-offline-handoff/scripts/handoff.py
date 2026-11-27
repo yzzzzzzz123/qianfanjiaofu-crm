@@ -30,7 +30,7 @@ def github(repo):
         git(repo,'-c','http.sslBackend=openssl','-c','http.version=HTTP/1.1',*args)
     return git(repo,'rev-parse','FETCH_HEAD^{commit}').decode().strip()
 
-def render_from_git(repo,rev,temp):
+def render_from_git(repo,rev,temp,sample_time=None):
     target=temp/rev
     if not target.exists():
         target.mkdir()
@@ -38,7 +38,8 @@ def render_from_git(repo,rev,temp):
         with tarfile.open(fileobj=io.BytesIO(blob)) as archive:
             if any(not (item.isfile() or item.isdir()) for item in archive):raise ValueError('源码归档包含链接')
             archive.extractall(target,filter='data')
-    return make(target,rev,temp)
+    sample_time=sample_time or git(repo,'show','-s','--format=%cI',rev).decode().strip()
+    return make(target,rev,temp,sample_time)
 
 def merge(name,base,product,upstream,temp):
     if base==upstream or product==upstream:return product
@@ -58,8 +59,14 @@ def rebase(edited,original,remote,temp):
         value=merge(name,old.get(name),local.get(name),up.get(name),temp)
         if value is not None:result[name]=value
     outer=merge('原型公共外壳',outline(original),outline(edited),outline(remote),temp)
-    sections={key:merge(key,section(original,key),section(edited,key),section(remote,key),temp)
-              for key in SECTIONS if key!='qf-meta'}
+    sections={}
+    for key in ('qf-demo','qf-assets'):
+        values=[section(source,key) for source in (original,edited,remote)]
+        if len(set(values))==3:
+            formatted=[json.dumps(json.loads(v),ensure_ascii=False,sort_keys=True,indent=2) for v in values]
+            sections[key]=json.dumps(json.loads(merge(key,*formatted,temp)),ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+        else:
+            sections[key]=merge(key,*values,temp)
     sections['qf-meta']=section(remote,'qf-meta')
     return join(outer,result,sections)
 
@@ -153,7 +160,15 @@ def main():
         if revision==old:
             remote=original;current=edited;html_bytes=given
         else:
-            remote=render_from_git(repo,revision,temp)
+            remote=render_from_git(repo,revision,temp,meta['snapshotDate']+'T12:00:00+08:00')
+            fixture_inputs=['app','local','skill/delivery-crm-offline-handoff/scripts/capture.cjs']
+            changed=git(repo,'diff','--name-only',old,revision,'--',*fixture_inputs).decode().splitlines()
+            # Adding the exporter to an existing application did not change the captured business views.
+            capture='skill/delivery-crm-offline-handoff/scripts/capture.cjs'
+            if changed==[capture] and not git(repo,'ls-tree','--name-only',old,'--',capture):changed=[]
+            if not changed:
+                from prototype import section_regex
+                remote=section_regex('qf-demo').sub(lambda m:m[1]+section(original,'qf-demo')+m[3],remote)
             current=rebase(edited,original,remote,temp)
             html_bytes=wrap(current,remote).encode()
         target=blocks(current);known=blocks(remote)

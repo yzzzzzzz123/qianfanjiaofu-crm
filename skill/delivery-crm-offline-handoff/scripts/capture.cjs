@@ -2,6 +2,16 @@
 // Capture the application's own API projections from its disposable acceptance database.
 const path = require('node:path');
 const root = path.resolve(process.argv[2]);
+const sampleTime=Date.parse(process.argv[3]);
+if (!Number.isFinite(sampleTime)) throw Error('需要样例基准时间');
+// Only this test-fixture subprocess uses reproducible sample IDs and dates.
+const NativeDate=Date;
+global.Date=class extends NativeDate {
+  constructor(...args){super(...(args.length?args:[sampleTime]));}
+  static now(){return sampleTime;}
+};
+let sequence=0;
+require('node:crypto').randomUUID=()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0');
 const {fixture} = require(path.join(root, 'local/workspace-test-fixture.cjs'));
 
 async function main() {
@@ -28,6 +38,7 @@ async function main() {
       const result=await f.add(actor,kind,body);
       if (result.status!==201) throw Error('示例 '+kind+' '+JSON.stringify(result.data));
     }
+    f.db.prepare('UPDATE workspace_workhours SET created_at=?').run(new Date().toISOString());
     const roles={};
     for (const [id,actor] of Object.entries({owner:f.owner,pm:f.pm})) {
       actor.minutesMember={corpId:'offline-demo',userId:id};

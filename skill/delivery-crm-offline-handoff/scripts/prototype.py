@@ -65,7 +65,7 @@ def join(outline_text, sources, sections):
     for key,value in sections.items():
         result=result.replace('@@'+key+'@@',value)
     return result
-def make(root,revision,temp):
+def make(root,revision,temp,sample_time):
     assets={}
     sources={}
     def read(name):
@@ -86,7 +86,7 @@ def make(root,revision,temp):
     vendor='app/public/vendor/xlsx.mini.min.js'
     assets[vendor]='data:text/javascript;base64,'+base64.b64encode(read(vendor)).decode()
     env={**os.environ,'TMP':str(temp),'TEMP':str(temp),'TMPDIR':str(temp),'NODE_NO_WARNINGS':'1'}
-    samples=json.loads(subprocess.check_output(['node',str(HERE/'capture.cjs'),str(root)],env=env))
+    samples=json.loads(subprocess.check_output(['node',str(HERE/'capture.cjs'),str(root),sample_time],env=env))
     meta={'project':PROJECT,'repository':REPO,'branch':'main','baseline':revision,'site':SITE,
           'entry':'workspace/index.html','data':'synthetic-fixture','snapshotDate':samples['date']}
     header="""<!doctype html>

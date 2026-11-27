@@ -5,6 +5,14 @@
   const json = id => JSON.parse(document.getElementById(id).textContent);
   const assets = json('qf-assets');
   const snapshot = json('qf-demo');
+  const RealDate=globalThis.Date;
+  const opened=RealDate.now(), sample=RealDate.parse(snapshot.date+'T12:00:00+08:00');
+  const sampleNow=()=>sample+RealDate.now()-opened;
+  globalThis.Date=new Proxy(RealDate,{
+    construct(ctor,args){return Reflect.construct(ctor,args.length?args:[sampleNow()]);},
+    apply(){return new RealDate(sampleNow()).toString();},
+    get(ctor,key){return key==='now'?sampleNow:Reflect.get(ctor,key);}
+  });
   const shared = {'workload-charts.css':'app/public/workload-charts.css','daily-workload.js':'app/public/daily-workload.js',
     'workload-charts.js':'app/public/workload-charts.js','xlsx.mini.min.js':'app/public/vendor/xlsx.mini.min.js',
     'plan-excel.js':'app/public/plan-excel.js','workload-excel.js':'app/public/workload-excel.js'};
@@ -42,7 +50,7 @@
   }
   document.title=layout.title;
   document.body.prepend(...[...layout.body.childNodes].map(node=>document.importNode(node,true)));
-  const mark=document.createElement('span');mark.className='offline-label';mark.textContent='离线原型 · 示例数据';
+  const mark=document.createElement('span');mark.className='offline-label';mark.textContent='离线原型 · 示例数据';mark.title='示例日期 '+snapshot.date;
   document.querySelector('.top-actions')?.prepend(mark);
   const roles=snapshot.roles, storeKey='qfjiaofu-offline-role:'+location.pathname;
   let id='owner';

@@ -1,0 +1,28 @@
+[Unit]
+Description=Qianfan delivery CRM
+After=network.target
+
+[Service]
+Type=simple
+User=45211
+Group=45211
+RootDirectory=/opt/ai-scene-center/rootfs
+WorkingDirectory=/srv/qianfanjiaofu-crm
+Environment=PORT=8806
+Environment=PATH=/opt/qianfan-node24/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/srv/qianfanjiaofu-crm/.private/home
+Environment=LANG=C.UTF-8
+Environment=DELIVERY_DWS_BIN=/srv/qianfanjiaofu-crm/.private/tools/dws
+EnvironmentFile=-/opt/ai-scene-center/rootfs/srv/qianfanjiaofu-crm/.private/enterprise/server.env
+ExecStart=/opt/qianfan-node24/bin/node /srv/qianfanjiaofu-crm/server.cjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

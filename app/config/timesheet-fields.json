@@ -1,0 +1,123 @@
+[
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_128",
+          "name": "草稿"
+        },
+        {
+          "id": "EXAMPLE_REF_129",
+          "name": "已提交"
+        },
+        {
+          "id": "EXAMPLE_REF_130",
+          "name": "已审核"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_131",
+    "fieldName": "状态",
+    "type": "singleSelect"
+  },
+  {
+    "config": {
+      "formatter": "FLOAT_2",
+      "formula": "[工时数]/8"
+    },
+    "fieldId": "EXAMPLE_REF_089",
+    "fieldName": "人天",
+    "type": "formula"
+  },
+  {
+    "config": {
+      "linkedTableId": "EXAMPLE_REF_024",
+      "multiple": false
+    },
+    "fieldId": "EXAMPLE_REF_132",
+    "fieldName": "项目",
+    "type": "bidirectionalLink"
+  },
+  {
+    "config": {
+      "multiple": false
+    },
+    "fieldId": "EXAMPLE_REF_133",
+    "fieldName": "填报人",
+    "type": "user"
+  },
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_134",
+          "name": "需求"
+        },
+        {
+          "id": "EXAMPLE_REF_135",
+          "name": "开发"
+        },
+        {
+          "id": "EXAMPLE_REF_136",
+          "name": "交付实施"
+        },
+        {
+          "id": "EXAMPLE_REF_137",
+          "name": "客户沟通"
+        },
+        {
+          "id": "EXAMPLE_REF_138",
+          "name": "项目管理"
+        },
+        {
+          "id": "EXAMPLE_REF_139",
+          "name": "其他"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_140",
+    "fieldName": "工作类型",
+    "type": "singleSelect"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_142",
+    "fieldName": "录入人姓名",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_141",
+    "fieldName": "记录",
+    "type": "text"
+  },
+  {
+    "config": {
+      "formatter": "YYYY-MM-DD"
+    },
+    "fieldId": "EXAMPLE_REF_144",
+    "fieldName": "日期",
+    "type": "date"
+  },
+  {
+    "config": {
+      "formatter": "FLOAT_2"
+    },
+    "fieldId": "EXAMPLE_REF_143",
+    "fieldName": "工时数",
+    "type": "number"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_145",
+    "fieldName": "录入人ID",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_146",
+    "fieldName": "投入角色",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_147",
+    "fieldName": "工作内容",
+    "type": "text"
+  }
+]

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#165ec9">
+  <title>交付总览 · 千帆交付 CRM</title>
+  <link rel="icon" href="./workspace/brand.png">
+  <link rel="stylesheet" href="./workspace/shell.css">
+  <link rel="stylesheet" href="./workspace/auth.css">
+  <link rel="stylesheet" href="./workspace/overview.css">
+  <link rel="stylesheet" href="./workspace/records.css">
+  <link rel="stylesheet" href="./workspace/planning.css">
+  <link rel="stylesheet" href="./workspace/workhours.css">
+  <link rel="stylesheet" href="./workspace/dashboard.css">
+  <link rel="stylesheet" href="./workspace/project-insights.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳转到内容</a>
+  <div id="auth-root" role="main"></div>
+  <div id="frame" class="app-frame" hidden>
+    <aside id="rail" class="rail" aria-label="侧栏">
+      <a href="#/overview" class="product" aria-label="千帆交付 CRM 首页">
+        <span class="wordmark"><img src="./workspace/brand.png" alt="千帆创科"></span>
+        <strong>交付 CRM</strong>
+      </a>
+      <nav id="navigation" aria-label="主导航"></nav>
+      <div class="rail-bottom"><div class="org-icon" data-icon="building"></div><div><b>千帆创科</b><small>交付管理工作空间</small></div></div>
+    </aside>
+    <button id="scrim" class="scrim" aria-label="关闭导航" hidden></button>
+    <nav id="mobile-nav" class="mobile-nav" aria-label="移动快捷导航"></nav>
+    <div class="frame-body">
+      <header class="top-bar">
+        <div class="breadcrumb" aria-label="当前位置"><span>交付管理</span><i data-icon="chevron-right"></i><strong id="crumb">交付总览</strong></div>
+        <div class="top-actions">
+          <button class="search-trigger" id="find" type="button" aria-label="搜索工作台"><span data-icon="search"></span><span>搜索工作台</span><kbd>Ctrl K</kbd></button>
+          <label class="view-switch" id="developer-view" hidden>
+            <span class="view-switch-mode">开发者模式</span>
+            <span class="view-switch-choice"><span aria-hidden="true">切换身份</span><select id="view-target" aria-label="切换业务身份"></select><i data-icon="chevron-down"></i></span>
+          </label>
+          <button class="icon-button" id="refresh" aria-label="刷新数据" title="刷新数据" data-icon="refresh"></button>
+        </div>
+      </header>
+      <main id="main" class="main-content" tabindex="-1"><p class="shell-message">正在读取交付台账…</p></main>
+    </div>
+  </div>
+  <dialog id="search-dialog" class="finder" aria-label="搜索工作台">
+    <div class="finder-input"><span data-icon="search"></span><input id="search-input" type="search" placeholder="搜索项目、客户、运维或功能" autocomplete="off" aria-label="搜索关键词"><button class="icon-button" id="close-find" aria-label="关闭搜索" data-icon="x"></button></div>
+    <div id="results" class="finder-results"></div>
+  </dialog>
+  <div id="feedback" class="toast" hidden role="status"></div>
+  <script type="module" src="./workspace/shell.js"></script>
+</body>
+</html>

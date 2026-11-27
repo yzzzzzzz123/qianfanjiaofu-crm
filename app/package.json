@@ -1,0 +1,23 @@
+{
+  "name": "qianfanjiaofu-crm",
+  "version": "2.6.1",
+  "private": true,
+  "description": "交付项目管理系统",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node app.js",
+    "integration:init": "node scripts/integration.js init",
+    "integration:refresh": "node scripts/integration.js refresh",
+    "integration:start": "node scripts/integration.js start",
+    "integration:stop": "node scripts/integration.js stop",
+    "integration:open": "node scripts/integration.js open",
+    "integration:status": "node scripts/integration.js status",
+    "test": "node --test tests/*.test.js",
+    "check": "node --check app.js && node --check server.js && node --check public/daily-workload.js && node --check public/workload-charts.js && node --check public/app.js && node --check public/form-guard.js && node --check public/project-plan.js && node --check public/plan-excel.js && node --check public/workload.js && node --check public/workload-excel.js && node --check lib/workload-service.js",
+    "demo": "node scripts/demo.js",
+    "package": "node scripts/package.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

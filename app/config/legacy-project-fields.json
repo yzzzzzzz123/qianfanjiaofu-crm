@@ -1,0 +1,273 @@
+[
+  {
+    "fieldId": "EXAMPLE_REF_391",
+    "fieldName": "新系统里程碑明细",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_392",
+    "fieldName": "项目阶段一",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_393",
+    "fieldName": "新系统回款明细",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "FLOAT_2"
+    },
+    "fieldId": "EXAMPLE_REF_394",
+    "fieldName": "新系统应收金额",
+    "type": "currency"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_395",
+    "fieldName": "序号",
+    "type": "primaryDoc"
+  },
+  {
+    "config": {
+      "formatter": "FLOAT_2"
+    },
+    "fieldId": "EXAMPLE_REF_396",
+    "fieldName": "新系统实际人天",
+    "type": "number"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_397",
+    "fieldName": "客户名称",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "description": "（每年云维费统计）",
+    "fieldId": "EXAMPLE_REF_398",
+    "fieldName": "运维费",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "FLOAT_2"
+    },
+    "fieldId": "EXAMPLE_REF_399",
+    "fieldName": "新系统未收金额",
+    "type": "currency"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_400",
+    "fieldName": "新系统合同状态",
+    "type": "text"
+  },
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_401",
+          "name": "首付款"
+        },
+        {
+          "id": "EXAMPLE_REF_402",
+          "name": "上线款"
+        },
+        {
+          "id": "EXAMPLE_REF_403",
+          "name": "尾款"
+        },
+        {
+          "id": "EXAMPLE_REF_404",
+          "name": "运维款"
+        },
+        {
+          "id": "EXAMPLE_REF_405",
+          "name": "全部未回"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_406",
+    "fieldName": "已回款情况",
+    "type": "multipleSelect"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_407",
+    "fieldName": "项目阶段四",
+    "type": "text"
+  },
+  {
+    "config": {
+      "formatter": "FLOAT_2"
+    },
+    "fieldId": "EXAMPLE_REF_408",
+    "fieldName": "新系统评估人天",
+    "type": "number"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_409",
+    "fieldName": "尾款",
+    "type": "currency"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_410",
+    "fieldName": "新系统关闭说明",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_411",
+    "fieldName": "首付款",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "description": "项目交付服务包总金额",
+    "fieldId": "EXAMPLE_REF_412",
+    "fieldName": "开发&服务包金额",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_413",
+          "name": "已完结"
+        },
+        {
+          "id": "EXAMPLE_REF_414",
+          "name": "进行中"
+        },
+        {
+          "id": "EXAMPLE_REF_415",
+          "name": "已延期"
+        },
+        {
+          "id": "EXAMPLE_REF_416",
+          "name": "运维中"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_417",
+    "fieldName": "项目是否已完结",
+    "type": "singleSelect"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_418",
+    "fieldName": "项目阶段三",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_419",
+    "fieldName": "项目资料 （项目经理知识库超链接）",
+    "type": "richText"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_420",
+    "fieldName": "新系统阶段",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_421",
+    "fieldName": "上线款",
+    "type": "currency"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_422",
+    "fieldName": "新系统同步时间",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_423",
+    "fieldName": "备注",
+    "type": "text"
+  },
+  {
+    "config": {
+      "formatter": "FLOAT_1",
+      "formula": "IFERROR(\n  IF( FIND( \"首付款\", TEXTJOIN( \",\", TRUE, [已回款情况])) > 0, [首付款], 0),\n  0\n) + IFERROR(\n  IF( FIND( \"上线款\", TEXTJOIN( \",\", TRUE, [已回款情况])) > 0, [上线款], 0),\n  0\n) + IFERROR(\n  IF( FIND( \"尾款\", TEXTJOIN( \",\", TRUE, [已回款情况])) > 0, [尾款], 0),\n  0\n) + IFERROR(\n  IF( FIND( \"运维费\", TEXTJOIN( \",\", TRUE, [已回款情况])) > 0, [运维费], 0),\n  0\n)\n"
+    },
+    "fieldId": "EXAMPLE_REF_424",
+    "fieldName": "已回款金额",
+    "type": "formula"
+  },
+  {
+    "config": {
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_425",
+    "fieldName": "销售人员",
+    "type": "user"
+  },
+  {
+    "config": {
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_426",
+    "fieldName": "开发人员",
+    "type": "user"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_427",
+    "fieldName": "新系统归档状态",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_428",
+    "fieldName": "产品金额",
+    "type": "currency"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_429",
+    "fieldName": "项目阶段二",
+    "type": "text"
+  },
+  {
+    "config": {
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_430",
+    "fieldName": "PM/交付人员",
+    "type": "user"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_431",
+    "fieldName": "新系统项目ID",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "FLOAT_2"
+    },
+    "fieldId": "EXAMPLE_REF_432",
+    "fieldName": "新系统已收金额",
+    "type": "currency"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_433",
+    "fieldName": "项目名称",
+    "type": "text"
+  }
+]

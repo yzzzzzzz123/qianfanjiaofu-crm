@@ -1,0 +1,11 @@
+.project-insight{padding:16px 18px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.project-insight h3{margin:0 0 10px;font-size:15px}
+.project-insight h4,.project-insight .pi-note{margin:8px 0;font-size:13px;line-height:1.7}
+.project-insight .pi-note,.project-insight small{color:var(--muted)}
+.project-insight small{display:block;font-size:12px;margin-top:3px}
+.project-insight .pi-rows{margin:6px 0 12px;padding-left:18px;font-size:13px;line-height:1.65}
+.project-insight .pi-rows li+li{margin-top:4px}
+.pi-comparison,.pi-contributors{display:grid;gap:8px;margin-bottom:10px}
+.pi-comparison>div,.pi-contributors>div{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px}
+.pi-comparison span,.pi-contributors span{min-width:65px}
+.project-insight meter{width:min(180px,35%);height:14px;accent-color:var(--brand)}

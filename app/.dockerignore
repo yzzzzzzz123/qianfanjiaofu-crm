@@ -1,0 +1,13 @@
+# Build context allowlist: never send credentials, data, snapshots or history.
+**
+!app.js
+!server.js
+!package.json
+!lib/
+!lib/**
+!config/
+!config/**
+!public/
+!public/**
+!deploy/
+!deploy/Dockerfile

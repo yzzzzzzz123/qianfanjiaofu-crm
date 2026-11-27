@@ -1,0 +1,87 @@
+{
+  "name": "${DELIVERY_PROJECT:?Set a unique DELIVERY_PROJECT}",
+  "services": {
+    "web": {
+      "image": "${DELIVERY_IMAGE:?Set a versioned local DELIVERY_IMAGE}",
+      "build": {
+        "context": "..",
+        "dockerfile": "deploy/Dockerfile",
+        "args": {
+          "NODE_IMAGE": "${DELIVERY_NODE_IMAGE:?Set an approved Node 22+ base image}"
+        }
+      },
+      "env_file": [
+        "./runtime.env"
+      ],
+      "environment": {
+        "MODE": "production",
+        "NODE_ENV": "production",
+        "TZ": "Asia/Shanghai",
+        "HOST": "0.0.0.0",
+        "PORT": "8081",
+        "DATA_DIR": "/data",
+        "READ_ONLY": "true",
+        "DEV_LOGIN": "false",
+        "LEGACY_SYNC_ENABLED": "false"
+      },
+      "ports": [
+        "127.0.0.1:${DELIVERY_HOST_PORT:?Set an unused host TCP port}:8081"
+      ],
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "${DELIVERY_DATA_DIR:?Set a dedicated absolute data directory}",
+          "target": "/data",
+          "bind": {
+            "create_host_path": false
+          }
+        }
+      ],
+      "read_only": true,
+      "user": "1000:1000",
+      "init": true,
+      "tmpfs": [
+        "/tmp:rw,noexec,nosuid,size=16m,mode=1777"
+      ],
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "cpus": "${DELIVERY_CPUS:?Set CPU quota after host capacity review}",
+      "mem_limit": "${DELIVERY_MEMORY:?Set memory quota after host capacity review}",
+      "memswap_limit": "${DELIVERY_MEMORY:?Set memory quota after host capacity review}",
+      "pids_limit": 128,
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "restart": "on-failure:3",
+      "stop_grace_period": "30s",
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "const h=require('node:http').get('http://127.0.0.1:8081/api/health',r=>{let b='';r.on('data',c=>b+=c);r.on('end',()=>{try{const j=JSON.parse(b);process.exit(r.statusCode===200&&j.ok===true&&j.demo===false&&j.readOnly===true?0:1)}catch(_){process.exit(1)}})});h.on('error',()=>process.exit(1));h.setTimeout(4000,()=>{h.destroy();process.exit(1)});"
+        ],
+        "interval": "30s",
+        "timeout": "6s",
+        "retries": 3,
+        "start_period": "20s"
+      },
+      "networks": [
+        "isolated"
+      ]
+    }
+  },
+  "networks": {
+    "isolated": {
+      "driver": "bridge"
+    }
+  }
+}

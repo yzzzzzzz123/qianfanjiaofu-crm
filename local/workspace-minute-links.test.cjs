@@ -1,0 +1,62 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {fixture}=require('./workspace-test-fixture.cjs');
+
+test('个人听记须本人核对当前资料并选唯一授权项目，重复请求及断开时均保留项目沟通快照',async t=>{
+  const {db,call,patch,owner,pm,other,version}=fixture(t);
+  const roster=[owner,pm,other].map(m=>({name:m.name,role:m.role,subject:m.subject}));
+  const business=m=>({...m,minutesMembers:roster,minutesMember:{corpId:'corp',userId:'uid-'+m.subject}});
+  const a=business({...pm,developerSubject:'operator',developerName:'开发者'}),b=business(other),admin=business(owner);
+  for(const m of [a,b]) {
+    const source='source-'+m.subject;
+    db.prepare(`INSERT INTO minutes_sources(id,owner_subject,corp_id,user_id,account_name,organization,credential_ref,flow_id)
+      VALUES (?,?,?,?,?,?,?,?)`).run(source,m.subject,'corp',m.minutesMember.userId,m.name,'测试公司',source,source);
+    db.prepare('INSERT INTO minutes_records(source_id,external_id,title,date,summary,keywords,todos,url) VALUES(?,?,?,?,?,?,?,?)').run(source,'same-title-id','同名会议','2026-11-25','原摘要','交付','确认资料','https://shanji.dingtalk.com/app/transcribes/same-title-id');
+  }
+  const minutes=async(account)=> (await call(account,'GET','/minutes')).data.records;
+  const record=(await minutes(a))[0],pid='a';
+  const body={version,projectId:pid,sourceId:record.sourceId,recordId:record.id,recordVersion:record.recordVersion,confirmed:true};
+  const link=(m,change={})=>call(m,'POST','/minutes/link',{...body,...change});
+  assert.equal((await call(a)).data.comms.length,0);
+  assert.equal((await link(admin)).status,404);
+  assert.equal((await link(b)).status,404);
+  assert.equal((await link(a,{projectId:'b'})).status,403);
+  assert.equal((await link(a,{confirmed:false})).status,400);
+  assert.equal((await link(a,{summary:'冒充来源'})).status,400);
+  assert.equal((await link({...a,minutesMember:{corpId:'corp',userId:'wrong'}})).status,403);
+  const changeSummary=db.prepare('UPDATE minutes_records SET summary=? WHERE source_id=? AND external_id=?');
+  changeSummary.run('确认时摘要',body.sourceId,record.id);
+  assert.equal((await link(a)).status,409);
+  body.recordVersion=(await minutes(a))[0].recordVersion;
+  const result=await Promise.all([link(a),link(a)]);
+  assert.deepEqual(result.map(r=>r.status).sort(),[200,201]);
+  const commId=result[0].data.communicationId;
+  assert.equal(result[1].data.communicationId,commId);
+  assert.equal((await minutes(a))[0].communicationId,commId);
+  assert.ok(!(await minutes(b))[0].linked);
+  const audit=db.prepare('SELECT confirmed_by,operated_by FROM workspace_project_minute_links').get();
+  assert.equal(audit.confirmed_by,a.subject);assert.equal(audit.operated_by,'operator');
+  const sameProjectAnother={...a,projectIds:['a','b']};
+  assert.equal((await link(sameProjectAnother,{projectId:'b'})).status,409);
+  assert.equal((await patch(a,'comms',commId,1,{summary:'覆盖原文'})).status,400);
+  assert.equal((await patch(a,'comms',commId,1,{mood:'中性',riskHint:'交期风险'})).status,200);
+  changeSummary.run('新的个人听记摘要',body.sourceId,record.id);
+  db.prepare('UPDATE minutes_sources SET credential_ref=NULL WHERE id=?').run(body.sourceId);
+  assert.equal((await minutes(a))[0].summary,'新的个人听记摘要');
+  const snapshot=(await call(a)).data.comms[0];
+  assert.equal(snapshot.summary,'确认时摘要');assert.equal(snapshot.minuteId,record.id);
+  assert.equal(snapshot.todos,'确认资料');assert.equal(snapshot.keywords,'交付');assert.equal(snapshot.link,record.url);
+  assert.equal(snapshot.mood,'中性');assert.equal(snapshot.canConvert,true);assert.ok(snapshot.external);
+  assert.deepEqual((await call(b)).data.comms,[]);
+  assert.equal((await patch(admin,'projects','a',0,{owner:b.name})).status,200);
+  const prior=(await minutes(a))[0];
+  assert.equal(prior.linked,true);assert.ok(!prior.communicationId);
+  assert.equal((await call(a)).data.comms.length,0);
+  assert.equal((await call(b)).data.comms[0].id,commId);
+  const bRecord=(await minutes(b))[0];
+  const close=await call(admin,'POST','/projects/a/close',{version,revision:1,date:'2020-01-01',type:'其他',reason:'关闭'});
+  assert.equal(close.status,200);
+  assert.equal((await link(b,{sourceId:bRecord.sourceId,recordVersion:bRecord.recordVersion})).status,409);
+  assert.equal((await call(b,'GET','/archive/a')).data.comms[0].id,commId);
+});

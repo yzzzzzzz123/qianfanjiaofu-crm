@@ -1,0 +1,122 @@
+[
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "FLOAT_2"
+    },
+    "fieldId": "EXAMPLE_REF_371",
+    "fieldName": "运维费",
+    "type": "currency"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_372",
+    "fieldName": "客户名称",
+    "type": "text"
+  },
+  {
+    "config": {
+      "formatter": "YYYY-MM-DD"
+    },
+    "fieldId": "EXAMPLE_REF_373",
+    "fieldName": "到期日期",
+    "type": "date"
+  },
+  {
+    "config": {
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_374",
+    "fieldName": "开发",
+    "type": "user"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_375",
+    "fieldName": "新系统项目ID",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_376",
+    "fieldName": "相关合同",
+    "type": "attachment"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_377",
+    "fieldName": "项目名称",
+    "type": "text"
+  },
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_378",
+          "name": "是"
+        },
+        {
+          "id": "EXAMPLE_REF_379",
+          "name": "否"
+        },
+        {
+          "id": "EXAMPLE_REF_380",
+          "name": "无运维"
+        },
+        {
+          "id": "EXAMPLE_REF_381",
+          "name": "免费运维"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_382",
+    "fieldName": "是否超过运维期",
+    "type": "singleSelect"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_383",
+    "fieldName": "备注",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "FLOAT_2"
+    },
+    "fieldId": "EXAMPLE_REF_384",
+    "fieldName": "服务器费",
+    "type": "currency"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_385",
+    "fieldName": "新系统归档状态",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_386",
+    "fieldName": "新系统运维ID",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_387",
+    "fieldName": "新系统同步时间",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_388",
+    "fieldName": "标题",
+    "type": "primaryDoc"
+  },
+  {
+    "config": {
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_389",
+    "fieldName": "销售人员",
+    "type": "user"
+  },
+  {
+    "config": {
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_390",
+    "fieldName": "PM",
+    "type": "user"
+  }
+]

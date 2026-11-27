@@ -1,0 +1,15 @@
+SheetJS Community Edition 0.20.3, standalone mini build.
+Downloaded from the authoritative official CDN on 2026-10-17.
+
+Documentation: https://docs.sheetjs.com/docs/getting-started/installation/standalone/
+Library: https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.mini.min.js
+License: https://cdn.sheetjs.com/xlsx-0.20.3/package/LICENSE
+
+SHA-256 xlsx.mini.min.js:
+0cb353f830d7288385492c83d277b058ddeac664ca51cf1393aa1fd3e2b70939
+SHA-256 LICENSE.sheetjs.txt:
+4d2a38ac35cda06a555c84074a819d413339cd3691b822cae50f8f322fe01f64
+
+Runtime order: vendor/xlsx.mini.min.js, plan-excel.js, app.js.
+No external requests or runtime CDN dependency.
+Preserve LICENSE.sheetjs.txt when distributing this bundle.

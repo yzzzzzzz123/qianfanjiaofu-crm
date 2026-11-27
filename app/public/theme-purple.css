@@ -1,0 +1,100 @@
+/* Purple visual layer: no layout, event, metric, or chart-type changes. */
+body{
+  color:var(--text-body);
+  background-color:var(--bg);
+  background-image:radial-gradient(ellipse 75% 360px at 52% 430px,rgba(113,61,255,.11),rgba(133,98,255,.035) 60%,transparent 100%);
+  background-repeat:no-repeat;
+}
+::selection{background:rgba(113,61,255,.45);color:var(--text-title)}
+:focus-visible{outline-color:var(--glow-light)}
+input,textarea{caret-color:var(--glow-light)}
+button,input,select,textarea{font-variant-numeric:tabular-nums}
+/* Display tokens are reserved; this operational UI uses business-sized headings. */
+h1,h2,h3,h4,.page-title,.brand,.k-val,.summary-value{letter-spacing:normal}
+h1,h2,h3,h4,.brand,.login-brand{color:var(--text-title);font-weight:700}
+.page-title,.wrap:has(#daily:not([hidden]))>.page-head .page-title{font-size:var(--type-page);font-weight:700;letter-spacing:normal}
+.section-h,.section-h h3{font-size:var(--type-section);font-weight:700;color:var(--text-title)}
+.project-detail-panel .section-h h3{font-size:16px}
+.page-sub{font-size:13px}
+.k-val,.summary-value,.num,.daily-hours b,.daily-team-hours b,.wc-total strong,.breakdown-value{
+  font-family:var(--font);font-variant-numeric:tabular-nums;font-weight:700;
+}
+.k-val,.summary-value{color:var(--text-title)}
+.outstanding-metric .summary-value{color:var(--accent-light)}
+/* Brighter text is used on composite glass surfaces; base muted stays Dim Fog. */
+.card,.summary-strip,.kpi,.filter-bar,.project-index,.detail-metrics,.project-detail-head,.tbl-scroll,.daily-manager-list,.manager-heat-card,.modal,.insight,.kb-col{
+  --ink3:var(--text-body);
+}
+.card,.kpi,.summary-strip,.tbl-scroll,.daily-manager-list,.project-index,.kb-col,.kb-card,.filter-bar,.detail-block,.workload-table,.daily-heat-section.manager-heat-card{
+  border-radius:var(--radius-card);border-color:var(--glass-border);box-shadow:none;
+}
+.card,.kpi,.summary-strip,.tbl-scroll,.daily-manager-list,.project-index,.daily-heat-section.manager-heat-card{background:var(--glass-fill)}
+.card .card,.card .tbl-scroll{background:transparent}
+.kpi::before{display:none}
+.kpi.clickable:hover,.kb-card:hover{border-color:var(--control-border)}
+#daily .daily-filter{background:var(--surface2)}
+#daily .daily-summary{background:var(--glass-fill);border-radius:var(--radius-card)}
+#daily .daily-metric-personal .summary-value{color:var(--glow-light)}
+#daily .daily-metric-team .summary-value{color:var(--text-title)}
+#daily .daily-manager-head{background:var(--surface-solid)}
+.project-detail-head{border-radius:16px 16px 0 0}
+.detail-metrics{border-radius:0 0 16px 16px}
+.project-list-item.is-selected,#daily .daily-manager-row[aria-pressed="true"],.daily-manager-row[aria-pressed="true"]{
+  background:var(--brand-soft);box-shadow:inset 2px 0 var(--glow-light);
+}
+.project-list-item.is-selected .project-list-meta,.project-list-item.is-selected .project-list-metrics{color:var(--text-body)}
+/* Pilled controls use the same light edge; selection remains explicit. */
+.btn,.badge,.tag,.pm-option,.pill,.mode-flag,.header-logout,.viewsel select,.nav button,.nav a,.nav-item,.expand-btn,.filter-bar input,.filter-bar select,.heat-toolbar input[type="date"],.field input,.field select:not([multiple]),.field-row input,.field-row select:not([multiple]){border-radius:var(--radius-pill)}
+.field textarea,.field select[multiple],.field-row textarea{border-radius:var(--radius-float)}
+.btn{border-color:var(--glass-border)}
+.btn:hover{border-color:var(--control-border)}
+.btn-primary{background:var(--accent);border-color:rgba(183,164,251,.35);color:var(--text-title);font-weight:700;box-shadow:0 0 20px rgba(113,61,255,.16)}
+.btn-primary:hover{background:var(--accent-hover);color:var(--text-title);border-color:var(--glow-light);box-shadow:0 0 24px rgba(113,61,255,.23)}
+.btn-danger{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-text)}
+.btn-danger:hover,.btn-danger:active{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-text)}
+.b-blue{border-color:var(--accent-border)}
+.logo{border-radius:10px;background:var(--brand-soft);border-color:var(--glass-border)}
+.nav .active,.pill.active,.pill.on,.pm-option[aria-pressed="true"]{border-color:var(--accent-border);color:var(--glow-light)}
+.dash-tab,.project-detail-tabs .pill,.plan-editor-tabs button{border-radius:var(--radius-pill)}
+.dash-tab[aria-selected="true"],.project-detail-tabs .pill.active,.project-detail-tabs .pill.on,.plan-editor-tabs button[aria-selected="true"]{border-bottom-color:transparent;box-shadow:inset 0 0 0 1px var(--accent-border);color:var(--glow-light)}
+select option{background:var(--surface-solid);color:var(--text-body)}
+.field input,.field select,.field textarea,.field-row input,.field-row select,.field-row textarea{border-color:var(--glass-border);color:var(--tooltip-text)}
+/* Glass blur is limited to floating surfaces, never all static containers. */
+.modal,.toast{background:linear-gradient(var(--glass-fill),var(--glass-fill)),var(--tooltip-surface);border:1px solid var(--glass-border);border-radius:var(--radius-float);box-shadow:none;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--tooltip-text)}
+.modal-h,.modal-f{background:transparent}
+.overlay{background:var(--overlay-bg)}
+.loginMask{background:var(--bg)}
+/* Quiet axes, unified numeric forms and purple data illumination. */
+.chart-grid-line{stroke:var(--chart-grid);stroke-width:.5;stroke-dasharray:3 5}
+.chart-label{fill:var(--chart-axis);font-size:12px}
+svg text{font-family:var(--font);font-variant-numeric:tabular-nums}
+.hbar,.prog,.pd-track,.unpaid{background:var(--surface3)}
+.hbar>i,.hbar>span,.prog>i,.prog>span{box-shadow:inset 0 1px var(--accent-edge)}
+.chart-bar:hover{filter:drop-shadow(0 0 5px var(--accent-glow))}
+.funnel-bar{color:var(--bg)}
+.gt-label,.wc-table .wc-name{background:var(--surface-solid)}
+.gt-grid{width:0;background:none;border-left:.5px dashed var(--chart-grid)}
+.gt-row{border-bottom:.5px solid var(--chart-grid)}
+.gt-tick{font-size:12px;color:var(--chart-axis)}
+.gt-today::after{background:var(--glow-light);color:var(--bg);font-size:10px;border-radius:var(--radius-pill)}
+.gt-bar:hover{filter:drop-shadow(0 0 5px var(--accent-glow))}
+.effort-track .effort-planned{background:var(--heat-1)}
+.effort-track .effort-actual{background:var(--chart-3)}
+.effort-track .effort-overrun{position:absolute;top:5px;height:8px;background:var(--danger-text);opacity:.8;border-radius:0 3px 3px 0}
+.effort-comparison{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 12px;font-variant-numeric:tabular-nums}
+.effort-over-value,.effort-over-note{color:var(--danger-text);font-weight:700}
+.effort-over-note{font-size:12px}
+.effort-legend{flex-wrap:wrap}
+.effort-legend span::before{background:var(--chart-3)}
+.effort-legend .planned::before{background:var(--heat-1)}
+.effort-legend .overrun::before{background:var(--danger-text);opacity:.8}
+/* Keep title spacing useful for a workspace; display-scale spacing stays unused. */
+.section-h{margin-top:var(--space-section)}
+.card>.section-h:first-child,.dg-body>.section-h:first-child,.dashboard-overview .section-h,.project-detail-panel>.section-h:first-child{margin-top:0}
+@media(max-width:599px){
+  .page-title,.wrap:has(#daily:not([hidden]))>.page-head .page-title{font-size:21px}
+  .section-h,.section-h h3{font-size:16px}
+  .page-sub{font-size:12px}
+  .wrap:has(#daily:not([hidden]))>.page-head .page-sub{font-size:12px}
+  .modal{border-radius:var(--radius-float)}
+}

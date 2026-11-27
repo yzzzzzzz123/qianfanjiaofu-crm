@@ -1,0 +1,102 @@
+{
+  "baseId": "EXAMPLE_BASE_003",
+  "projectTable": "EXAMPLE_REF_434",
+  "opsTable": "EXAMPLE_REF_435",
+  "sourceTables": {
+    "projects": "EXAMPLE_REF_024",
+    "milestones": "EXAMPLE_REF_091",
+    "timesheets": "EXAMPLE_REF_030",
+    "payments": "EXAMPLE_REF_051",
+    "ops": "EXAMPLE_REF_038"
+  },
+  "projectExtensions": [
+    {
+      "fieldName": "新系统项目ID",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统阶段",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统合同状态",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统评估人天",
+      "type": "number",
+      "config": {
+        "formatter": "FLOAT_2"
+      }
+    },
+    {
+      "fieldName": "新系统实际人天",
+      "type": "number",
+      "config": {
+        "formatter": "FLOAT_2"
+      }
+    },
+    {
+      "fieldName": "新系统应收金额",
+      "type": "currency",
+      "config": {
+        "currencyType": "CNY",
+        "formatter": "FLOAT_2"
+      }
+    },
+    {
+      "fieldName": "新系统已收金额",
+      "type": "currency",
+      "config": {
+        "currencyType": "CNY",
+        "formatter": "FLOAT_2"
+      }
+    },
+    {
+      "fieldName": "新系统未收金额",
+      "type": "currency",
+      "config": {
+        "currencyType": "CNY",
+        "formatter": "FLOAT_2"
+      }
+    },
+    {
+      "fieldName": "新系统归档状态",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统关闭说明",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统回款明细",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统里程碑明细",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统同步时间",
+      "type": "text"
+    }
+  ],
+  "opsExtensions": [
+    {
+      "fieldName": "新系统运维ID",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统项目ID",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统归档状态",
+      "type": "text"
+    },
+    {
+      "fieldName": "新系统同步时间",
+      "type": "text"
+    }
+  ]
+}

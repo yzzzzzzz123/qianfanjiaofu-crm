@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for due Qianfan delivery CRM minutes syncs
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

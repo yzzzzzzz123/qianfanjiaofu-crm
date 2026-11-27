@@ -1,0 +1,450 @@
+[
+  {
+    "fieldId": "EXAMPLE_REF_025",
+    "fieldName": "客户名称",
+    "type": "text"
+  },
+  {
+    "config": {
+      "formatter": "FLOAT_2"
+    },
+    "fieldId": "EXAMPLE_REF_026",
+    "fieldName": "评估人天",
+    "type": "number"
+  },
+  {
+    "config": {
+      "formatter": "YYYY-MM-DD"
+    },
+    "fieldId": "EXAMPLE_REF_027",
+    "fieldName": "计划完成",
+    "type": "date"
+  },
+  {
+    "config": {
+      "formula": "IF([应收总额]>0,[已回款金额]/[应收总额],\"\")"
+    },
+    "fieldId": "EXAMPLE_REF_028",
+    "fieldName": "回款率",
+    "type": "formula"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_029",
+    "fieldName": "产品金额",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "linkedTableId": "EXAMPLE_REF_030",
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_031",
+    "fieldName": "工时 2",
+    "type": "bidirectionalLink"
+  },
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_032",
+          "name": "客户问题无法验收"
+        },
+        {
+          "id": "EXAMPLE_REF_033",
+          "name": "项目烂尾"
+        },
+        {
+          "id": "EXAMPLE_REF_034",
+          "name": "客户终止合作"
+        },
+        {
+          "id": "EXAMPLE_REF_035",
+          "name": "商务原因"
+        },
+        {
+          "id": "EXAMPLE_REF_036",
+          "name": "其他"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_037",
+    "fieldName": "关闭类型",
+    "type": "singleSelect"
+  },
+  {
+    "config": {
+      "linkedTableId": "EXAMPLE_REF_038",
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_039",
+    "fieldName": "运维 6",
+    "type": "bidirectionalLink"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_040",
+    "fieldName": "人天单价",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "formula": "[应收总额]-[已回款金额]"
+    },
+    "fieldId": "EXAMPLE_REF_041",
+    "fieldName": "应收未回",
+    "type": "formula"
+  },
+  {
+    "config": {
+      "formatter": "YYYY-MM-DD"
+    },
+    "fieldId": "EXAMPLE_REF_043",
+    "fieldName": "实际完成",
+    "type": "date"
+  },
+  {
+    "config": {
+      "formatter": "YYYY-MM-DD"
+    },
+    "fieldId": "EXAMPLE_REF_042",
+    "fieldName": "客户确认日期",
+    "type": "date"
+  },
+  {
+    "config": {
+      "aggregator": "SUM",
+      "associateField": "EXAMPLE_REF_044",
+      "valuesField": "EXAMPLE_REF_045"
+    },
+    "fieldId": "EXAMPLE_REF_046",
+    "fieldName": "已回款金额",
+    "type": "lookup"
+  },
+  {
+    "config": {
+      "aggregator": "SUM",
+      "associateField": "EXAMPLE_REF_044",
+      "valuesField": "EXAMPLE_REF_047"
+    },
+    "fieldId": "EXAMPLE_REF_048",
+    "fieldName": "应收总额",
+    "type": "lookup"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_049",
+    "fieldName": "尾款",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "formatter": "YYYY-MM-DD"
+    },
+    "fieldId": "EXAMPLE_REF_050",
+    "fieldName": "关闭日期",
+    "type": "date"
+  },
+  {
+    "config": {
+      "linkedTableId": "EXAMPLE_REF_051",
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_044",
+    "fieldName": "回款 5",
+    "type": "bidirectionalLink"
+  },
+  {
+    "config": {
+      "formula": "IF([评估人天]<=0,\"未评估\",IF([实际人天]>[评估人天],\"超支\",IF([实际人天]/[评估人天]>=0.85,\"预警\",\"正常\")))"
+    },
+    "fieldId": "EXAMPLE_REF_053",
+    "fieldName": "成本状态",
+    "type": "formula"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_052",
+    "fieldName": "开发服务包金额",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_054",
+          "name": "客户未提供资料"
+        },
+        {
+          "id": "EXAMPLE_REF_055",
+          "name": "客户验收争议"
+        },
+        {
+          "id": "EXAMPLE_REF_056",
+          "name": "客户频繁变更"
+        },
+        {
+          "id": "EXAMPLE_REF_057",
+          "name": "客户付款拖延"
+        },
+        {
+          "id": "EXAMPLE_REF_058",
+          "name": "客户内部协调"
+        },
+        {
+          "id": "EXAMPLE_REF_059",
+          "name": "其他"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_060",
+    "fieldName": "客户问题类型",
+    "type": "singleSelect"
+  },
+  {
+    "config": {
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_061",
+    "fieldName": "开发人员",
+    "type": "user"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_062",
+    "fieldName": "项目名称",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_064",
+    "fieldName": "首付款",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_065",
+          "name": "立项"
+        },
+        {
+          "id": "EXAMPLE_REF_066",
+          "name": "需求方案"
+        },
+        {
+          "id": "EXAMPLE_REF_067",
+          "name": "执行交付"
+        },
+        {
+          "id": "EXAMPLE_REF_068",
+          "name": "验收"
+        },
+        {
+          "id": "EXAMPLE_REF_069",
+          "name": "已结项"
+        },
+        {
+          "id": "EXAMPLE_REF_070",
+          "name": "暂停"
+        },
+        {
+          "id": "EXAMPLE_REF_071",
+          "name": "运维中"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_072",
+    "fieldName": "项目阶段",
+    "type": "singleSelect"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_063",
+    "fieldName": "客户问题说明",
+    "type": "text"
+  },
+  {
+    "config": {
+      "linkedTableId": "EXAMPLE_REF_002",
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_073",
+    "fieldName": "客户沟通 4",
+    "type": "bidirectionalLink"
+  },
+  {
+    "config": {
+      "formatter": "YYYY-MM-DD"
+    },
+    "fieldId": "EXAMPLE_REF_074",
+    "fieldName": "开始日期",
+    "type": "date"
+  },
+  {
+    "config": {
+      "multiple": false
+    },
+    "fieldId": "EXAMPLE_REF_075",
+    "fieldName": "负责PM",
+    "type": "user"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_076",
+    "fieldName": "备注",
+    "type": "text"
+  },
+  {
+    "config": {
+      "linkedTableId": "EXAMPLE_REF_077",
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_078",
+    "fieldName": "风险 3",
+    "type": "bidirectionalLink"
+  },
+  {
+    "config": {
+      "formula": "SUM([产品金额],[开发服务包金额])"
+    },
+    "fieldId": "EXAMPLE_REF_079",
+    "fieldName": "合同总额",
+    "type": "formula"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_080",
+    "fieldName": "关闭说明",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_081",
+    "fieldName": "上线款",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_082",
+          "name": "已签"
+        },
+        {
+          "id": "EXAMPLE_REF_083",
+          "name": "未补签"
+        },
+        {
+          "id": "EXAMPLE_REF_084",
+          "name": "已补签"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_086",
+    "fieldName": "合同状态",
+    "type": "singleSelect"
+  },
+  {
+    "config": {
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_087",
+    "fieldName": "销售",
+    "type": "user"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_088",
+    "fieldName": "客户确认文件",
+    "type": "attachment"
+  },
+  {
+    "config": {
+      "linkedTableId": "EXAMPLE_REF_091",
+      "multiple": true
+    },
+    "fieldId": "EXAMPLE_REF_092",
+    "fieldName": "里程碑 1",
+    "type": "bidirectionalLink"
+  },
+  {
+    "config": {
+      "aggregator": "SUM",
+      "associateField": "EXAMPLE_REF_031",
+      "valuesField": "EXAMPLE_REF_089"
+    },
+    "fieldId": "EXAMPLE_REF_090",
+    "fieldName": "实际人天",
+    "type": "lookup"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_093",
+    "fieldName": "项目资料链接",
+    "type": "text"
+  },
+  {
+    "fieldId": "EXAMPLE_REF_094",
+    "fieldName": "客户确认链接",
+    "type": "text"
+  },
+  {
+    "config": {
+      "currencyType": "CNY",
+      "formatter": "INT"
+    },
+    "fieldId": "EXAMPLE_REF_095",
+    "fieldName": "运维费",
+    "type": "currency"
+  },
+  {
+    "config": {
+      "formula": "IF([评估人天]>0,[实际人天]/[评估人天],\"\")"
+    },
+    "fieldId": "EXAMPLE_REF_096",
+    "fieldName": "消耗率",
+    "type": "formula"
+  },
+  {
+    "config": {
+      "options": [
+        {
+          "id": "EXAMPLE_REF_097",
+          "name": "高"
+        },
+        {
+          "id": "EXAMPLE_REF_098",
+          "name": "中"
+        },
+        {
+          "id": "EXAMPLE_REF_099",
+          "name": "低"
+        }
+      ]
+    },
+    "fieldId": "EXAMPLE_REF_100",
+    "fieldName": "优先级",
+    "type": "singleSelect"
+  },
+  {
+    "config": {
+      "formula": "[评估人天]*[人天单价]"
+    },
+    "fieldId": "EXAMPLE_REF_101",
+    "fieldName": "评估金额",
+    "type": "formula"
+  }
+]

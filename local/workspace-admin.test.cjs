@@ -1,0 +1,75 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {DatabaseSync}=require('node:sqlite');
+const {getRows,overlayRoster,readMemberSettings,updateMemberStatus,eligibleOwnerNames,validateOwnerAssignment}=require('./workspace-admin.cjs');
+const {createWorkspaceLegacy}=require('./workspace-legacy.cjs');
+function database(t) {
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+  for (const name of fs.readdirSync(path.join(__dirname,'migrations')).filter(n=>n.endsWith('.sql')).sort()) db.exec(fs.readFileSync(path.join(__dirname,'migrations',name),'utf8'));
+  const version='b'.repeat(64);
+  db.prepare('INSERT INTO import_versions(version,as_of,content_sha256) VALUES(?,?,?)').run(version,'2026-11-25',version);
+  db.prepare('INSERT INTO current_import VALUES(1,?)').run(version);
+  for (const [i,id] of ['a','b','c'].entries()) db.prepare('INSERT INTO members(version,position,record_id,record_json) VALUES(?,?,?,?)')
+    .run(version,i,id,JSON.stringify({fields:{姓名:'人员'+id,角色:'项目经理',状态:id==='c'?'离职':'在职'}}));
+  return db;
+}
+test('登录资格和业务在职分别管理，历史和不具备绑定的人不会获得登录，状态修订防覆盖',t=>{
+  const db=database(t),directoryAccounts=['a','b'].map(id=>({id:'account-'+id,memberId:id,name:'相同钉钉姓名',role:id==='a'?'owner':'pm',directoryEnabled:true}));
+  const owner={name:'负责人',role:'owner',subject:'account-a',memberId:'a',directoryAccounts,developerSubject:'operator'};
+  const input={kind:'account',id:'account-b',revision:0,active:false};
+  assert.deepEqual(eligibleOwnerNames(db,owner),['人员a','人员b']);
+  const data=updateMemberStatus(db,owner,input);
+  assert.equal(data.accounts[1].usable,false);
+  assert.equal(data.people[1].active,true);
+  assert.equal(data.people[2].locked,true);
+  assert.deepEqual(eligibleOwnerNames(db,owner),['人员a','人员b']);
+  validateOwnerAssignment(db,owner,'人员b');
+  validateOwnerAssignment(db,owner,'人员a、人员b','人员b');
+  assert.throws(()=>validateOwnerAssignment(db,owner,'相同钉钉姓名'),{status:400});
+  assert.throws(()=>updateMemberStatus(db,owner,{...input,id:'account-a'}),{status:400});
+  assert.throws(()=>updateMemberStatus(db,owner,{...input,kind:'person',id:'c',active:true,revision:-1}),{status:403});
+  assert.throws(()=>updateMemberStatus(db,owner,{...input,id:'account-c'}),{status:404});
+  assert.throws(()=>updateMemberStatus(db,owner,{...input,active:true}),{status:409});
+  assert.throws(()=>readMemberSettings(db,{role:'pm'}),{status:403});
+  updateMemberStatus(db,owner,{...input,active:true,revision:1});
+  updateMemberStatus(db,owner,{...input,kind:'person',id:'b'});
+  assert.throws(()=>validateOwnerAssignment(db,owner,'人员b'),{status:400});
+  assert.equal(readMemberSettings(db,owner).accounts[1].usable,false);
+  const roster={members:directoryAccounts.map(a=>({...a,accountId:a.id}))};
+  assert.deepEqual(overlayRoster(roster,getRows(db)).members.map(m=>m.enabled),[true,false]);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM workspace_member_status_log').get().n,3);
+});
+test('正式实例人工预览、确认、重新核对写回，未配置实例零外部调用',async t=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'delivery-sync-settings-'));t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const owner={role:'owner',subject:'owner',verifyView:()=>true};
+  const env={LEGACY_SYNC_ENABLED:'true',LEGACY_BASE_ID:'base',LEGACY_PROJECT_TABLE:'p',LEGACY_OPS_TABLE:'o',DINGTALK_APP_KEY:'k',DINGTALK_APP_SECRET:'s',OPERATOR_UNION:'u',READ_ONLY:'false'};
+  const source={version:'v1',projects:[{id:'native-1',name:'新建',client:'客户',actualDays:3,owner:'',stage:'立项'}],members:[],milestones:[],payments:[],ops:[]};
+  const remote={p:[],o:[]},writes=[];
+  const adapter={async list(table){return structuredClone(remote[table]);},async create(table,rows){for(const r of rows)remote[table].push({id:'old1',fields:structuredClone(r.fields)});writes.push('create');},
+    async update(table,rows){for(const r of rows)Object.assign(remote[table].find(old=>old.id===r.id).fields,r.fields);writes.push('update');}};
+  const options={projectRoot:temp,env,targetAdapter:adapter,readWorkspaceSnapshot:()=>source};
+  const local=createWorkspaceLegacy({...options,serverRuntime:()=>false});
+  assert.equal((await local('status',owner)).enabled,false);
+  await assert.rejects(local('preview',owner),{status:403});
+  const service=createWorkspaceLegacy({...options,serverRuntime:()=>true});
+  await assert.rejects(service('preview',{role:'pm',subject:'muted'}),{status:403});
+  let plan=await service('preview',owner);assert.deepEqual(plan.counts,{create:1,update:0,conflicts:0});
+  assert.equal(plan.items[0].fields['新系统实际人天'],3);assert.equal(writes.length,0);
+  source.projects[0].name='改名';
+  await assert.rejects(service('confirm',owner,{planId:plan.planId}),/重新预览/);
+  plan=await service('preview',owner);await service('confirm',owner,{planId:plan.planId});
+  assert.deepEqual(writes,['create']);assert.equal(remote.p[0].fields.项目名称,'改名');
+  source.projects[0].name='二次调整';plan=await service('preview',owner);
+  assert.deepEqual(plan.counts,{create:0,update:1,conflicts:0});await service('confirm',owner,{planId:plan.planId});
+  assert.deepEqual(writes,['create','update']);
+  source.projects.push({id:'imported-1',sourceRow:2,name:'历史项目',owner:'未关联人员'});
+  plan=await service('preview',owner);assert.ok(plan.conflicts.length>0);
+  await assert.rejects(service('confirm',owner,{planId:plan.planId}),/冲突/);assert.equal(writes.length,2);
+  remote.p.push({id:'existing',fields:{项目名称:'历史项目'}});
+  source.projects.at(-1).owner='';
+  fs.writeFileSync(path.join(temp,'.private','legacy-bindings.json'),JSON.stringify({projects:{'imported-1':'existing'}}));
+  plan=await service('preview',owner);
+  assert.equal(plan.counts.conflicts,0);assert.equal(plan.counts.update,1);
+  await service('confirm',owner,{planId:plan.planId});
+  assert.equal(remote.p.length,2);
+});

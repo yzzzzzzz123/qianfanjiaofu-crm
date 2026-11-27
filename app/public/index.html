@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0118">
+<title>交付项目管理 · 工作台</title>
+<link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/workload-charts.css">
+<link rel="stylesheet" href="/gantt-updates.css">
+<link rel="stylesheet" href="/theme-purple.css" media="screen">
+
+</head>
+<body>
+<header class="header">
+  <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7v7H4zM14 5h6M14 9h6M4 16h6M4 20h6M14 14h6v6h-6z"/></svg></div><span class="brand-copy">交付项目管理<small>DELIVERY WORKSPACE</small></span></div>
+  <span id="modeFlag" class="mode-flag" hidden></span>
+  <div class="spacer"></div>
+  <span id="userBadge" class="user-badge" hidden></span>
+  <button id="logoutButton" class="header-logout" data-action="logout" hidden>退出登录</button>
+  <div class="viewsel">
+    <label for="pmView">视角</label>
+    <select id="pmView" aria-label="项目经理视角"></select>
+  </div>
+</header>
+<nav class="nav" id="nav" aria-label="主导航"></nav>
+<div id="saveStatus" class="save-status" role="status" aria-live="polite" hidden></div>
+<main class="wrap" id="content"></main>
+<div id="modalRoot"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="loginMask" class="loginMask">
+  <div class="login-brand">交付项目管理</div>
+  <div id="loginMsg" class="loginMsg">正在通过钉钉登录…</div>
+  <div id="loginPick" class="loginPick"></div>
+</div>
+
+<script src="/vendor/xlsx.mini.min.js" defer></script>
+<script src="/plan-excel.js" defer></script>
+<script src="/project-plan.js" defer></script>
+<script src="/workload-excel.js" defer></script>
+<script src="/workload.js" defer></script>
+<script src="/daily-workload.js" defer></script>
+<script src="/workload-charts.js" defer></script>
+<script src="/form-guard.js" defer></script>
+<script src="/app.js" defer></script>
+</body>
+</html>

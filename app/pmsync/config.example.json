@@ -1,0 +1,18 @@
+{
+  "base_id": "",
+  "profile": "",
+  "comm_table": "EXAMPLE_REF_002",
+  "project_table": "EXAMPLE_REF_024",
+  "member_table": "EXAMPLE_REF_103",
+  "corp_id": "",
+  "self_orgs": [],
+  "aliases": {},
+  "overlap_days": 3,
+  "initial_days": 30,
+  "rescan_days": 180,
+  "rescan_every_days": 7,
+  "page_limit": 300,
+  "verify_attempts": 4,
+  "verify_delay": 3,
+  "text_limit": 1000
+}

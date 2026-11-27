@@ -1,0 +1,23 @@
+[Unit]
+Description=Qianfan delivery CRM live SQLite JDBC access (SSH only)
+After=network.target qianfanjiaofu-crm.service
+
+[Service]
+Type=simple
+User=45211
+Group=45211
+RootDirectory=/opt/ai-scene-center/rootfs
+WorkingDirectory=/srv/qianfanjiaofu-crm/remote-sqlite
+ExecStart=/srv/qianfanjiaofu-crm/remote-sqlite/jre/bin/java -Xms32m -Xmx160m -Djava.io.tmpdir=/srv/qianfanjiaofu-crm/remote-sqlite/tmp -cp /srv/qianfanjiaofu-crm/remote-sqlite/lib/*:/srv/qianfanjiaofu-crm/remote-sqlite/classes DeliverySqliteServer /srv/qianfanjiaofu-crm/remote-sqlite/private/users.properties
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+LimitNOFILE=2048
+
+[Install]
+WantedBy=multi-user.target

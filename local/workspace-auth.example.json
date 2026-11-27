@@ -1,0 +1,18 @@
+{
+  "mode": "dingtalk",
+  "publicOrigin": "https://qfspark.thousand-sails.com",
+  "basePath": "/qfjiaofu-crm",
+  "corpId": "YOUR_CORP_ID",
+  "appKey": "YOUR_APPLICATION_CLIENT_ID",
+  "members": [
+    { "name": "示例开发者", "unionId": "DEVELOPER_VERIFIED_UNION_ID", "role": "developer" },
+    { "name": "示例管理员", "unionId": "OWNER_VERIFIED_UNION_ID", "userId": "OWNER_VERIFIED_CORPORATE_USER_ID", "role": "owner" },
+    {
+      "name": "示例项目经理",
+      "unionId": "PM_VERIFIED_UNION_ID",
+      "userId": "PM_VERIFIED_CORPORATE_USER_ID",
+      "role": "pm",
+      "memberId": "CRM_MEMBER_RECORD_ID"
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "baseId": "EXAMPLE_BASE_002",
+  "operatorUnionFile": ".private/operator-union",
+  "tables": {
+    "项目": {
+      "id": "EXAMPLE_REF_024",
+      "fields": {
+        "项目名称": "EXAMPLE_REF_062",
+        "客户名称": "EXAMPLE_REF_025",
+        "项目阶段": "EXAMPLE_REF_072",
+        "优先级": "EXAMPLE_REF_100",
+        "开始日期": "EXAMPLE_REF_074",
+        "计划完成": "EXAMPLE_REF_027",
+        "实际完成": "EXAMPLE_REF_043",
+        "合同状态": "EXAMPLE_REF_086",
+        "产品金额": "EXAMPLE_REF_029",
+        "开发服务包金额": "EXAMPLE_REF_052",
+        "首付款": "EXAMPLE_REF_064",
+        "上线款": "EXAMPLE_REF_081",
+        "尾款": "EXAMPLE_REF_049",
+        "评估人天": "EXAMPLE_REF_026",
+        "人天单价": "EXAMPLE_REF_040",
+        "项目资料链接": "EXAMPLE_REF_093",
+        "备注": "EXAMPLE_REF_076",
+        "负责PM": "EXAMPLE_REF_075",
+        "销售": "EXAMPLE_REF_087",
+        "开发人员": "EXAMPLE_REF_061",
+        "合同总额": "EXAMPLE_REF_079",
+        "评估金额": "EXAMPLE_REF_101",
+        "消耗率": "EXAMPLE_REF_096",
+        "成本状态": "EXAMPLE_REF_053",
+        "应收总额": "EXAMPLE_REF_048",
+        "已回款金额": "EXAMPLE_REF_046",
+        "应收未回": "EXAMPLE_REF_041",
+        "回款率": "EXAMPLE_REF_028",
+        "实际人天": "EXAMPLE_REF_090",
+        "客户问题类型": "EXAMPLE_REF_060",
+        "客户问题说明": "EXAMPLE_REF_063",
+        "客户确认文件": "EXAMPLE_REF_088",
+        "客户确认日期": "EXAMPLE_REF_042",
+        "关闭类型": "EXAMPLE_REF_037",
+        "关闭说明": "EXAMPLE_REF_080",
+        "关闭日期": "EXAMPLE_REF_050"
+      }
+    },
+    "里程碑": {
+      "id": "EXAMPLE_REF_091",
+      "fields": {
+        "里程碑名称": "EXAMPLE_REF_115",
+        "所属项目": "EXAMPLE_REF_125",
+        "计划开始": "EXAMPLE_REF_126",
+        "计划完成": "EXAMPLE_REF_124",
+        "实际完成": "EXAMPLE_REF_118",
+        "状态": "EXAMPLE_REF_123",
+        "负责人": "EXAMPLE_REF_117",
+        "是否延期": "EXAMPLE_REF_127",
+        "交付物": "EXAMPLE_REF_116"
+      }
+    },
+    "工时": {
+      "id": "EXAMPLE_REF_030",
+      "fields": {
+        "记录": "EXAMPLE_REF_141",
+        "日期": "EXAMPLE_REF_144",
+        "工时数": "EXAMPLE_REF_143",
+        "工作类型": "EXAMPLE_REF_140",
+        "工作内容": "EXAMPLE_REF_147",
+        "状态": "EXAMPLE_REF_131",
+        "项目": "EXAMPLE_REF_132",
+        "填报人": "EXAMPLE_REF_133",
+        "人天": "EXAMPLE_REF_089"
+      }
+    },
+    "风险": {
+      "id": "EXAMPLE_REF_077",
+      "fields": {
+        "风险描述": "EXAMPLE_REF_159",
+        "项目": "EXAMPLE_REF_149",
+        "类型": "EXAMPLE_REF_169",
+        "概率": "EXAMPLE_REF_163",
+        "影响": "EXAMPLE_REF_154",
+        "应对措施": "EXAMPLE_REF_171",
+        "状态": "EXAMPLE_REF_158",
+        "登记日期": "EXAMPLE_REF_150",
+        "责任人": "EXAMPLE_REF_148",
+        "风险等级": "EXAMPLE_REF_170"
+      }
+    },
+    "客户沟通": {
+      "id": "EXAMPLE_REF_002",
+      "fields": {
+        "主题": "EXAMPLE_REF_183",
+        "项目": "EXAMPLE_REF_179",
+        "客户联系人": "EXAMPLE_REF_181",
+        "沟通日期": "EXAMPLE_REF_182",
+        "来源": "EXAMPLE_REF_188",
+        "纪要摘要": "EXAMPLE_REF_173",
+        "听记链接": "EXAMPLE_REF_178",
+        "听记ID": "EXAMPLE_REF_180",
+        "沟通人": "EXAMPLE_REF_177",
+        "客户情绪": "EXAMPLE_REF_174",
+        "关键词": "EXAMPLE_REF_184",
+        "待办事项": "EXAMPLE_REF_176",
+        "商机线索": "EXAMPLE_REF_175"
+      }
+    },
+    "回款": {
+      "id": "EXAMPLE_REF_051",
+      "fields": {
+        "回款项": "EXAMPLE_REF_201",
+        "项目": "EXAMPLE_REF_192",
+        "期次": "EXAMPLE_REF_197",
+        "应收金额": "EXAMPLE_REF_047",
+        "应收日期": "EXAMPLE_REF_200",
+        "实际回款金额": "EXAMPLE_REF_045",
+        "实际回款日期": "EXAMPLE_REF_198",
+        "回款状态": "EXAMPLE_REF_199",
+        "是否逾期": "EXAMPLE_REF_191"
+      },
+      "note": "期次选项: 首付款/上线款/尾款/产品款(产品款不分期,单列一条)"
+    },
+    "运维": {
+      "id": "EXAMPLE_REF_038",
+      "fields": {
+        "运维标题": "EXAMPLE_REF_203",
+        "客户名称": "EXAMPLE_REF_209",
+        "项目": "EXAMPLE_REF_210",
+        "运维到期日": "EXAMPLE_REF_202",
+        "运维费": "EXAMPLE_REF_204",
+        "服务器费": "EXAMPLE_REF_211",
+        "备注": "EXAMPLE_REF_207",
+        "运维负责人": "EXAMPLE_REF_208",
+        "是否超运维期": "EXAMPLE_REF_206",
+        "剩余天数": "EXAMPLE_REF_205"
+      }
+    },
+    "成员": {
+      "id": "EXAMPLE_REF_103",
+      "fields": {
+        "姓名": "",
+        "角色": "",
+        "钉钉UserId": "",
+        "状态": ""
+      },
+      "note": "成员表字段ID待补(暂未使用)"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "project": "qianfanjiaofu-crm",
+  "host": "your-server.example.invalid",
+  "publicUrl": "https://qfspark.thousand-sails.com/qfjiaofu-crm/",
+  "basePath": "/qfjiaofu-crm",
+  "rootfs": "/opt/ai-scene-center/rootfs",
+  "appRoot": "/srv/qianfanjiaofu-crm",
+  "controlRoot": "/opt/qianfanjiaofu-crm",
+  "service": "qianfanjiaofu-crm.service",
+  "jdbcService": "qianfanjiaofu-crm-sqlite.service",
+  "backupService": "qianfanjiaofu-crm-backup.service",
+  "backupTimer": "qianfanjiaofu-crm-backup.timer",
+  "node": "/opt/qianfan-node24/bin/node",
+  "uid": 45211,
+  "port": 8806,
+  "jdbcPort": 18532,
+  "folders": [
+    "app",
+    "local",
+    "workspace",
+    "preview",
+    "docs",
+    "deploy",
+    "skill"
+  ],
+  "files": [
+    "AGENTS.md",
+    "README.md",
+    "package.json",
+    "server.cjs",
+    "start.cmd",
+    "stop.cmd",
+    "status.cmd",
+    ".gitignore",
+    ".gitattributes"
+  ],
+  "installedCopies": {
+    "deploy/nginx-location.conf": "/opt/qianfanjiaofu-crm/nginx-location.inc",
+    "deploy/qianfanjiaofu-crm.service": "/etc/systemd/system/qianfanjiaofu-crm.service",
+    "deploy/qianfanjiaofu-crm-backup.service": "/etc/systemd/system/qianfanjiaofu-crm-backup.service",
+    "deploy/qianfanjiaofu-crm-backup.timer": "/etc/systemd/system/qianfanjiaofu-crm-backup.timer",
+    "deploy/remote-sqlite/qianfanjiaofu-crm-sqlite.service": "/etc/systemd/system/qianfanjiaofu-crm-sqlite.service"
+  }
+}

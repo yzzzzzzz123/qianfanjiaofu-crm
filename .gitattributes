@@ -1,0 +1,5 @@
+# Keep the two supplied deliverables byte-for-byte on Windows checkouts.
+/preview/index.html -text
+/docs/*.md -text
+*.cmd text eol=crlf
+*.sh text eol=lf

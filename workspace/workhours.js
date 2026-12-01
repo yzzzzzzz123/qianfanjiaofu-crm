@@ -13,8 +13,10 @@ export function workhourNavigation(active) {
 }
 function breakdown(title,totals,labels,total,esc) {
   const entries=[...totals].sort((a,b)=>b[1]-a[1] || (labels.get(a[0]) || a[0]).localeCompare(labels.get(b[0]) || b[0],'zh-CN'));
-  return '<section class="rec-panel hours-breakdown"><h2>'+title+'</h2>'+(entries.length?
-    '<ul>'+entries.map(([key,hours])=>'<li><span>'+esc(labels.get(key) || key)+'</span><progress max="'+total+'" value="'+hours+'" aria-hidden="true"></progress><b>'+fmt(hours/8)+' 人天</b></li>').join('')+'</ul>':
+  const scrollable=entries.length>6;
+  const hint=scrollable?'<small>共 '+entries.length+' 项 · 可滚动查看</small>':'';
+  return '<section class="rec-panel hours-breakdown"><h2>'+title+hint+'</h2>'+(entries.length?
+    '<ul'+(scrollable?' class="breakdown-scroll" tabindex="0" aria-label="'+esc(title)+'完整列表"':'')+'>'+entries.map(([key,hours])=>'<li><span>'+esc(labels.get(key) || key)+'</span><progress max="'+total+'" value="'+hours+'" aria-hidden="true"></progress><b>'+fmt(hours/8)+' 人天</b></li>').join('')+'</ul>':
     '<p class="rec-empty">暂无数据</p>')+'</section>';
 }
 async function request(ctx,path,method='GET',body) {
@@ -259,7 +261,7 @@ export async function renderWorkhours(ctx) {
       byProject.set(row.projectId,(byProject.get(row.projectId) || 0)+row.hours);
       if(row.memberId || row.memberName) people.add(row.memberId || row.memberName);
     }
-    const stat=(label,value,note='')=>'<div class="rec-metric"><span>'+label+'</span><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
+    const stat=(symbol,label,value,unit,note='')=>'<div class="rec-metric"><span class="kpi-symbol" aria-hidden="true">'+ctx.icon(symbol,17)+'</span><span>'+label+'</span><strong>'+value+(unit?' <small class="stat-unit">'+unit+'</small>':'')+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
     const p=data.projects.find(p=>p.id===pid);
     const over=p && p.actualDays!=null && p.estimatedDays!=null && p.actualDays>p.estimatedDays;
     const size=30,pages=Math.max(1,Math.ceil(rows.length/size));current=Math.min(current,pages);
@@ -270,14 +272,14 @@ export async function renderWorkhours(ctx) {
       (keyword?'<button type="button" class="rec-btn rec-small" data-clear-hour-search>清除搜索</button>':'')+'</div>'+
       '</form></div>'+
       '<p role="alert" class="hour-error" hidden></p>'+
-      '<div class="rec-metrics hours-stats">'+stat('筛选内累计投入',rows.length?fmt(total/8)+' 人天':'暂无记录',rows.length?fmt(total)+' 小时':'未填报')+
-      stat('投入人员',people.size+' 人')+stat('关联项目',byProject.size+' 个')+stat('工时记录',rows.length+' 条')+'</div>'+
+      '<div class="rec-metrics hours-stats">'+stat('clock','筛选内累计投入',rows.length?fmt(total/8):'暂无记录',rows.length?'人天':'',rows.length?fmt(total)+' 小时':'未填报')+
+      stat('users','投入人员',fmt(people.size),'人')+stat('briefcase','关联项目',fmt(byProject.size),'个')+stat('clipboard','工时记录',fmt(rows.length),'条')+'</div>'+
       (p?'<div class="hours-project-summary"><strong>'+esc(p.name)+'</strong><span>实际 '+(p.actualDays==null?'待填报':fmt(p.actualDays)+' 人天')+'</span><span>预计 '+(p.estimatedDays==null?'待评估':fmt(p.estimatedDays)+' 人天')+'</span>'+(over?'<b>超出 '+fmt(p.actualDays-p.estimatedDays)+' 人天</b>':'')+'</div>':'')+
       '<div class="hours-breakdowns">'+breakdown('按工作类型',byType,new Map(),total,esc)+breakdown('按项目投入',byProject,projectLabels,total,esc)+'</div>'+
       '<section class="rec-panel hours-detail"><header><h2>填报明细</h2><small>'+rows.length+' 条</small></header>'+
       (rows.length?'<div class="hours-scroll"><table><thead><tr>'+['日期','实际投入人员 / 录入人','项目','工时','人天','类型','说明','操作'].map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+
       rows.slice((current-1)*size,current*size).map(r=>'<tr><td>'+esc(r.date)+'</td><td>'+esc(publicMemberName(r.memberName) || '未记录')+'<small>'+esc(r.contributionRole || '')+' · 录入：'+esc(publicMemberName(r.recorderName) || '未记录')+'</small></td><td>'+esc(r.projectName)+'</td><td>'+fmt(r.hours)+' h</td><td>'+fmt(r.hours/8)+'</td><td>'+esc(r.workType || '未分类')+'</td><td>'+esc(r.content)+'</td><td>'+
-        (data.projects.find(p=>p.id===r.projectId)?.closed?'只读':'<button class="rec-link hour-as-link" data-note="'+esc(r.id)+'">'+(r.id.startsWith('source:')?'修改说明':'编辑工时')+'</button>'+deleteControl(ctx,'workhours',r))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="rec-empty">当前筛选下没有工时记录</p>')+
+        (data.projects.find(p=>p.id===r.projectId)?.closed?'只读':'<button class="rec-link hour-as-link" data-note="'+esc(r.id)+'">修改说明</button>'+deleteControl(ctx,'workhours',r))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="rec-empty">当前筛选下没有工时记录</p>')+
       (pages>1?'<div class="rec-paging"><span>'+current+' / '+pages+'</span><div><button class="rec-btn" data-hour="prev"'+(current===1?' disabled':'')+'>上一页</button> <button class="rec-btn" data-hour="next"'+(current===pages?' disabled':'')+'>下一页</button></div></div>':'')+'</section>';
   }
   let searchTimer;

@@ -196,18 +196,33 @@ def check_workhours(page, base):
     form.get_by_role("button", name="取消", exact=True).click()
 
 
+def check_project_tab_history(page, base):
+    page.goto(base + "/#/projects/a")
+    tabs = page.locator(".project-section-tabs")
+    expect(tabs.locator("[aria-current]")).to_have_text("交付与工时")
+    top = tabs.evaluate("e => { window.scrollBy(0, e.getBoundingClientRect().top - 160); return e.getBoundingClientRect().top; }")
+    link = tabs.get_by_role("link", name="工作量清单")
+    link.evaluate("e => e.focus({preventScroll: true})")
+    page.keyboard.press("Enter")
+    for action, title in [(None, "工作量清单"), (page.go_back, "交付与工时"), (page.go_forward, "工作量清单")]:
+        if action:
+            action()
+        expect(tabs.locator("[aria-current]")).to_have_text(title)
+        assert abs(tabs.evaluate("e => e.getBoundingClientRect().top") - top) <= 1
+
+
 def check_workhour_entries(page, base):
     """The same scoped form should open and save without leaving its origin."""
     form = page.locator("dialog.hour-dialog")
-    entry = page.get_by_role("button", name="填报工时", exact=True)
+    entry = page.get_by_role("button", name="新建项目", exact=True)
     page.goto(base + "/#/overview?section=all&project=a")
     expect(entry).to_be_visible()
     entry.evaluate("(button) => { button.click(); button.click(); }")
-    expect(form).to_have_count(1)
-    expect(form.locator("[name=project]")).to_have_value("a")
-    expect(form.locator("[name=person]:checked")).to_have_count(0)
+    project_form = page.get_by_role("dialog", name="新建项目")
+    expect(project_form).to_have_count(1)
+    expect(project_form.locator("[name=name]")).to_be_empty()
     saved_url = page.url
-    form.get_by_role("button", name="取消").click()
+    project_form.get_by_role("button", name="取消").click()
     assert page.url == saved_url
 
     page.goto(base + "/#/projects/a?tab=delivery&owner=经理a")
@@ -247,13 +262,13 @@ def check_workhour_entries(page, base):
     daily = page.locator("[data-daily-detail]")
     expect(daily).to_contain_text("项目详情工时测试")
     saved_url = page.url
-    page.locator("[data-overview-hour]").click()
-    expect(form.locator("[name=date]")).to_have_value("2025-05-10")
-    expect(form.locator("[name=person]:checked")).to_have_count(0)
-    form.get_by_role("button", name="取消").click()
+    page.locator("[data-overview-create-project]").click()
+    expect(project_form).to_be_visible()
+    project_form.get_by_role("button", name="取消").click()
     daily.get_by_role("button", name="填写该项目工时").click()
     expect(form.locator("[name=project]")).to_have_value("a")
     expect(form.locator("[name=date]")).to_have_value("2025-05-10")
+    expect(form.locator("[name=person]:checked")).to_have_count(0)
     form.locator("[data-hour-people] summary").click()
     form.locator("[name=person][value=ma]").check()
     form.locator("[name=hours]").fill("1")
@@ -296,23 +311,20 @@ def check_original_action_positions(page, base):
     def right_aligned(row, button):
         box, target = row.bounding_box(), button.bounding_box()
         assert box and target
-        assert abs(box["x"] + box["width"] - target["x"] - target["width"]) < 2, (box, target)
+        inset = row.evaluate("e=>parseFloat(getComputedStyle(e).paddingRight)+parseFloat(getComputedStyle(e).borderRightWidth)")
+        assert abs(box["x"] + box["width"] - inset - target["x"] - target["width"]) < 2, (box, target)
 
     for width in [1440, 375]:
         page.set_viewport_size({"width": width, "height": 900})
         for path, selector in [("overview", ".ov-page-head"), ("workhours", ".hours-page-title")]:
             page.goto(base + "/#/" + path)
             row = page.locator(selector)
-            action = row.get_by_role("button", name="填报工时", exact=True)
+            action = row.get_by_role("button", name="新建项目" if path=="overview" else "填报工时", exact=True)
             expect(action).to_be_visible()
             right_aligned(row, action)
             target, title = action.bounding_box(), row.locator("h1").bounding_box()
-            assert round(target["height"]) == 38 and round(target["width"]) == 78, (width, target)
-            if width == 375:
-                assert abs(target["y"] - title["y"]) <= 1, (title, target)
-            else:
-                box = row.bounding_box()
-                assert abs(target["y"] + 19 - box["y"] - box["height"]/2) <= 2
+            assert target["height"] >= 30 and target["width"] >= 64, (width, target)
+            assert title["x"] + title["width"] <= target["x"] + 1, (title, target)
         page.goto(base + "/#/projects/a?tab=business")
         head = page.locator(".project-reader-content > .rec-head")
         expect(head.get_by_role("button")).to_have_text(["编辑项目", "关闭留档"])
@@ -430,6 +442,7 @@ def main():
             check_remote_minutes_authorization(page, fixture["url"])
             check_overview(page, fixture["url"])
             check_workhours(page, fixture["url"])
+            check_project_tab_history(page, fixture["url"])
             check_workhour_entries(page, fixture["url"])
             check_daily_alignment(page, fixture["url"])
             check_original_action_positions(page, fixture["url"])

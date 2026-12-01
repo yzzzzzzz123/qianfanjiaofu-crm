@@ -22,7 +22,7 @@
 .project-planning details>summary{cursor:pointer;font-size:13px}.project-planning details p,.plan-empty,.plan-chart>p{font-size:12px;color:var(--muted);padding:6px 0}
 .plan-chart{min-width:0}.plan-timeline-scroll{width:100%;max-width:100%;overflow-x:auto}
 .plan-chart-stage{padding:5px 0;border-top:1px solid #e2e9ef;--stage-ink:#65778a}
-.plan-chart-stage[data-status="进行中"]{--stage-ink:var(--brand)}.plan-chart-stage[data-status="延期"]{--stage-ink:#af352b}.plan-chart-stage[data-status="已完成"]{--stage-ink:#287759}
+.plan-chart-stage[data-status="进行中"]{--stage-ink:var(--brand)}.plan-chart-stage[data-status="延期"]{--stage-ink:#af352b}.plan-chart-stage[data-status="已完成"]{--stage-ink:#283877}
 .plan-chart-stage h4{margin:0 0 3px;font-size:13px;color:var(--ink);overflow-wrap:anywhere}
 .plan-chart-stage h4 small{display:block;margin-top:2px}
 .plan-chart-stage h4 small,.plan-dates small{font-size:11px;font-weight:400;color:var(--muted)}
@@ -30,12 +30,12 @@
 .plan-segment-name{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
 .plan-dates{font-variant-numeric:tabular-nums}.plan-dates small{display:block;line-height:1.45}
 .plan-track{display:block;position:relative;margin:0 5px;height:30px;background:#f5f7fa;border-radius:4px}
-.plan-track i{position:absolute;display:block}.plan-track .plan-bar{min-width:2px;height:8px;top:50%;transform:translateY(-50%);border-radius:4px;background:#39876f}
+.plan-track i{position:absolute;display:block}.plan-track .plan-bar{min-width:2px;height:8px;top:50%;transform:translateY(-50%);border-radius:4px;background:#394987}
 .plan-track .plan-grid-line,.plan-track .plan-today-line{width:1px;height:100%;top:0;background:#d7e0e9}.plan-track .plan-today-line{background:#3974b5}
-.plan-segment[data-kind=actual] .plan-bar{background:#287759}
+.plan-segment[data-kind=actual] .plan-bar{background:#283877}
 .plan-track .plan-node{position:absolute;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
 .plan-node::after{content:"";display:block;width:9px;height:9px;border:1px solid #fff;border-radius:50%;background:#2663a6;box-sizing:border-box}
-.plan-node[data-mark=actual]::after{background:#287759}.plan-node[data-mark=combined]::after{background:#287759;outline:1px solid #2663a6}
+.plan-node[data-mark=actual]::after{background:#283877}.plan-node[data-mark=combined]::after{background:#283877;outline:1px solid #2663a6}
 .plan-node:focus-visible{outline:2px solid var(--brand);border-radius:4px}.plan-node:hover::after{filter:brightness(.76)}
 .plan-axis .plan-track,.plan-project-row .plan-track{height:30px}.plan-axis .plan-track{background:transparent}
 .plan-axis .plan-track small{position:absolute;bottom:3px;transform:translateX(-50%);font-size:10px;white-space:nowrap;color:var(--muted)}
@@ -44,7 +44,7 @@
 .plan-legend{display:flex;flex-wrap:wrap;gap:5px 14px}
 .plan-legend span{display:inline-flex;align-items:center;gap:5px}
 .plan-legend span::before{content:"";height:7px;width:7px;border-radius:50%;background:#2663a6}
-.plan-legend [data-key=actual]::before,.plan-legend [data-key=combined]::before{background:#287759}
+.plan-legend [data-key=actual]::before,.plan-legend [data-key=combined]::before{background:#283877}
 .plan-legend [data-key=combined]::before{outline:1px solid #2663a6;border:1px solid white}
 .plan-legend [data-key=reference]::before{width:1px;height:12px;border-radius:0;background:#3974b5}
 .plan-chart .plan-range-note{color:#844b1e;background:#fff8ed;padding:7px 9px;border-radius:5px}

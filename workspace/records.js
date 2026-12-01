@@ -236,7 +236,7 @@ function contractReport(ctx,projects) {
     const r=rate(p),group=status(p)==='资料待补'||r==null?'资料待补':r>=100?'已全额':r>=60?'大部分':r>0?'部分':'未回款';
     bands.set(group,bands.get(group)+1);
   }
-  const colors=['#346ad3','#845dc7','#439b90','#c78d33','#8b96ac'];
+  const colors=['#346ad3','#845dc7','#43559b','#c78d33','#8b96ac'];
   let offset=0;
   const segments=[...bands.values()].map((value,index)=>{
     const start=offset;offset+=projects.length?value/projects.length*100:0;
@@ -771,9 +771,9 @@ export function openProjectForm(ctx,project=null) {
   const schedule=field('开始日期',textInput('startDate',p.startDate,0,isNew,'date'),isNew)
     +field('计划完成',textInput('planEnd',p.planEnd,0,isNew,'date'),isNew)
     +(isNew?field('初始预计人天','<input name="estimatedDays" type="number" min="0" step="0.01" placeholder="待评估可留空">'):'');
-  const section=(label,content,open=false)=>'<details class="rec-form-section"'+(open?' open':'')+'><summary>'+label+'</summary><div class="rec-form-section-fields">'+content+'</div></details>';
+  const section=(label,content)=>'<details class="rec-form-section" open><summary>'+label+'</summary><div class="rec-form-section-fields">'+content+'</div></details>';
   const extra=isNew?null:projectDetailFields(ctx,p);
-  const fields=isNew?basic+assignment+schedule:section('基本信息',basic+extra.priority,true)+
+  const fields=isNew?basic+assignment+schedule:section('基本信息',basic+extra.priority)+
     section('项目排期',schedule+extra.actualEnd)+section('项目成员',assignment+extra.developers+extra.sales)+section('经营资料',extra.business);
   openForm(ctx,{title:isNew?'新建项目':'编辑项目',fields,grouped:!isNew,submitText:isNew?'创建项目':'保存修改',
     submit:(values,requestId)=>{

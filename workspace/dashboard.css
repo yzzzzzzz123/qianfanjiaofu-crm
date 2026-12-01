@@ -38,7 +38,7 @@
 .gantt-span{position:absolute;height:24px;top:50%;transform:translateY(-50%);min-width:2px}
 .gantt-span::before{content:'';position:absolute;inset:8px 0;border-radius:4px;pointer-events:none}
 .gantt-span.gantt-point{width:12px!important;transform:translate(-50%,-50%)}
-.gantt-span.healthy::before,.gantt-key .healthy::before{background:#469474}.gantt-span.warn::before,.gantt-key .warn::before{background:#c18834}
+.gantt-span.healthy::before,.gantt-key .healthy::before{background:#465694}.gantt-span.warn::before,.gantt-key .warn::before{background:#c18834}
 .gantt-span.risk::before,.gantt-key .risk::before{background:#cf6358}.gantt-span.closed::before,.gantt-key .closed::before{background:#8090a1}
 .gantt-span.unknown::before,.gantt-key .unknown::before{background:#a6bad1}
 .gantt-span [data-gantt-mode]{position:absolute;inset-block:0;border:0;padding:0;min-width:0;background:transparent;touch-action:none;user-select:none}
@@ -63,7 +63,7 @@
 .gantt-span,.plan-track .plan-node{z-index:2}
 .gantt-mark{position:absolute;top:50%;z-index:3;width:12px;height:16px;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:none;color:#085aaa;cursor:pointer}
 .gantt-mark::after{content:'';position:absolute;inset:50% auto auto 50%;width:9px;height:9px;transform:translate(-50%,-50%);border:1px solid #fff;border-radius:50%;background:currentColor}
-.gantt-mark.is-late{color:#b62c41}.gantt-mark.is-done{color:#278267}
+.gantt-mark.is-late{color:#b62c41}.gantt-mark.is-done{color:#273982}
 .gantt-mark:hover::after,.gantt-mark:focus-visible::after{box-shadow:0 0 0 2px currentColor,0 0 0 6px #e6f1fc}
 body:has(.gantt-mark[aria-describedby~="workload-chart-tooltip"]) #workload-chart-tooltip{min-width:min(232px,calc(100vw - 24px));background:#fff;color:#284760;border-color:#c6d9ef}
 .gantt-axis [data-gantt-cursor-handle]::after{content:attr(data-cursor-label);left:50%;bottom:0;transform:translateX(-50%);min-width:28px;padding:0 4px;border:0;border-radius:9px;background:#245990;color:#fff;font-size:9px;font-weight:650;line-height:13px;white-space:nowrap}
@@ -162,8 +162,8 @@ body:has(.gantt-mark[aria-describedby~="workload-chart-tooltip"]) #workload-char
 .finance-pay-row .finance-meter>span:last-child{min-width:38px;text-align:right}
 .finance-due{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .finance-due b{font-weight:650;white-space:nowrap}
-.finance-badge.danger{background:#fff0f2;border-color:#f2bdc7}.finance-badge.warning{background:#fff3df;border-color:#f1d4a8}.finance-badge.good{background:#e8f5ef;border-color:#c3e6d4}
-.finance-pair .danger{color:#b62c41}.finance-pair .warning{color:#905c17}.finance-pair .good{color:#247452}
+.finance-badge.danger{background:#fff0f2;border-color:#f2bdc7}.finance-badge.warning{background:#fff3df;border-color:#f1d4a8}.finance-badge.good{background:#e8ebf5;border-color:#c3cae6}
+.finance-pair .danger{color:#b62c41}.finance-pair .warning{color:#905c17}.finance-pair .good{color:#243474}
 .finance-clamped{max-height:340px;overflow:hidden;position:relative;mask-image:linear-gradient(black calc(100% - 30px),transparent)}
 .finance-pay .finance-expand:not([hidden]){display:flex;width:100%;min-height:34px;gap:5px;margin-top:12px;color:#085aaa;font-size:12px}
 .finance-expand::after{content:'';width:5px;height:5px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:translateY(-1px) rotate(45deg)}

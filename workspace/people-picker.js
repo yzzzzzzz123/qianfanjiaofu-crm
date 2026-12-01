@@ -9,6 +9,13 @@ export function peoplePicker(escape, {name,label,people,selected=[],wide=false})
     '</div><p data-people-empty hidden>没有符合条件的人员</p></div></details></fieldset>';
 }
 
+// Handle outside clicks once, including for pickers added by later form renders.
+document.addEventListener('click', event => {
+  for (const details of document.querySelectorAll('.people-picker > details[open]')) {
+    if (!details.contains(event.target)) details.open = false;
+  }
+}, true);
+
 export function bindPeoplePickers(root) {
   for(const picker of root.querySelectorAll('.people-picker')) {
     const choices=[...picker.querySelectorAll('input[type=checkbox]')];

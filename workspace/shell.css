@@ -6,6 +6,77 @@
   font:14px/1.55 "Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
   color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased;
 }
+
+/* Glasswork v1.1.0, Kubai087 (MIT). Rim lights and tone adapted from glass.css.
+   Material tokens are local to floating UI so the CRM keeps its existing theme. */
+:is(#mobile-nav, #rail, [data-glasswork])[data-glasswork] {
+  --gw-tint: #fff;
+  --gw-alpha: 86%;
+  --gw-ink: #192d47;
+  --gw-tone: blur(6px) saturate(1.8) contrast(1) brightness(1.06);
+  --gw-rim: inset 1.5px 1.5px 1px -1px rgb(255 255 255 / 1),
+    inset -1.5px -1.5px 1px -1px rgb(255 255 255 / 0.6),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.3),
+    0 0 0 0.5px rgb(0 0 0 / 0.12),
+    0 4px 16px rgb(0 0 0 / 0.1),
+    inset 0 6px 8px -6px rgb(255 255 255 / 0.5),
+    inset 4px 0 8px -6px rgb(255 255 255 / 0.22),
+    inset -4px 0 8px -6px rgb(255 255 255 / 0.12),
+    inset 0 -6px 8px -6px rgb(0 0 0 / 0.06);
+  --muted: #435570;
+  --rec-link: #164f9b;
+  corner-shape: round;
+  background: var(--gw-tint);
+  color: var(--gw-ink);
+  box-shadow: var(--gw-rim);
+}
+:is(#mobile-nav, #rail, [data-glasswork])[data-glasswork][data-kind="dark"] {
+  --gw-tint: #192a41;
+  --gw-alpha: 80%;
+  --gw-ink: #fff;
+  --gw-tone: blur(5px) saturate(1.6) contrast(1) brightness(.8);
+  --gw-rim: inset 1px 1px 0.5px -0.5px rgb(255 255 255 / 0.46),
+    inset -1px -1px 0.5px -0.5px rgb(255 255 255 / 0.18),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.06),
+    0 0 0 0.5px rgb(0 0 0 / 0.28),
+    0 4px 14px rgb(0 0 0 / 0.22),
+    inset 0 6px 8px -6px rgb(255 255 255 / 0.18),
+    inset 4px 0 8px -6px rgb(255 255 255 / 0.07),
+    inset -4px 0 8px -6px rgb(255 255 255 / 0.04),
+    inset 0 -6px 8px -6px rgb(0 0 0 / 0.08);
+}
+/* Small text that sits directly on glass needs darker ink than on paper. */
+#search-dialog[data-glasswork] input::placeholder,
+.hour-dialog[data-glasswork] .hour-field small,
+.hour-dialog[data-glasswork] .hour-context,
+.hour-dialog[data-glasswork] .hour-amount span,
+#mobile-nav[data-glasswork] :is(a, button) { color: var(--muted); }
+#mobile-nav[data-glasswork] [aria-current],
+.minute-detail[data-glasswork] .minute-links a { color: var(--rec-link); }
+.rec-dialog[data-glasswork] .rec-field b { color: #953a38; }
+.minute-detail[data-glasswork] .minute-pending { color: #714c0e; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background: color-mix(in srgb, white 50%, transparent)) {
+  :is(#mobile-nav, #rail, [data-glasswork])[data-glasswork] {
+    background: color-mix(in srgb, var(--gw-tint) var(--gw-alpha), transparent);
+    -webkit-backdrop-filter: var(--gw-tone) var(--glass-lens,);
+    backdrop-filter: var(--gw-tone) var(--glass-lens,);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :is(#mobile-nav, #rail, [data-glasswork])[data-glasswork] {
+    background: var(--gw-tint);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  :is(#mobile-nav, #rail, [data-glasswork])[data-glasswork] {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+}
+
 * {box-sizing:border-box}
 body {margin:0}
 button,input,select,textarea {font:inherit}

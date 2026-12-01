@@ -35,7 +35,7 @@
 .ov-metric:hover { border-color: #95add2; }
 .ov-metric-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 570; color: #43546c; }
 .ov-icon-tile { width: 26px; height: 26px; display: grid; place-items: center; background: #edf3ff; color: var(--ov-brand); border-radius: 7px; }
-.ov-metric:nth-child(3) .ov-icon-tile { color: #168478; background: #e8f5f2; }
+.ov-metric:nth-child(3) .ov-icon-tile { color: #162c84; background: #e8ebf5; }
 .ov-metric:nth-child(4) .ov-icon-tile { color: #626db1; background: #f0f0fa; }
 .ov-metric-number { display: flex; align-items: baseline; gap: 5px; line-height: 1.1; margin: 12px 0 8px; font-size: clamp(26px, 2.45vw, 37px); font-weight: 650; letter-spacing: -.045em; }
 .ov-metric-number small { color: var(--ov-muted); font-size: 12px; letter-spacing: 0; font-weight: 500; }
@@ -65,7 +65,7 @@ button.ov-legend-row:hover { background: #f2f6fd; }
 .ov-legend-row strong { font-size: 14px; text-align: right; font-weight: 620; }
 .ov-legend-percent { color: var(--ov-muted); text-align: right; font-size: 11px; }
 .ov-legend-swatch { width: 8px; height: 8px; border-radius: 3px; }
-.ov-color-blue { background: #3470ee; }.ov-color-mint { background: #22a398; }.ov-color-slate { background: #8296b8; }
+.ov-color-blue { background: #3470ee; }.ov-color-mint { background: #223ca3; }.ov-color-slate { background: #8296b8; }
 .ov-color-amber { background: #dc8d36; }.ov-color-violet { background: #8872c4; }.ov-color-sky { background: #4b9dce; }
 .ov-service-list { list-style: none; margin: 0; padding: 1px 18px 3px; }
 .ov-service-list li + li { border-top: 1px solid #edf0f5; }
@@ -78,7 +78,7 @@ button.ov-legend-row:hover { background: #f2f6fd; }
 .ov-service-state { grid-column: 2; grid-row: 1 / span 2; }
 .ov-state-expired { color: #aa493f; background: #fcf0ed; }
 .ov-state-warning, .ov-badge-amber { color: #995710; background: #fff2dd; }
-.ov-state-normal, .ov-badge-mint { color: #167365; background: #e8f5f1; }
+.ov-state-normal, .ov-badge-mint { color: #162973; background: #e8ebf5; }
 .ov-table-controls { gap: 15px; }
 .ov-select { border: 1px solid var(--ov-line); border-radius: 5px; gap: 4px; padding: 3px 5px 3px 7px; background: #fff; color: var(--ov-muted); }
 .ov-select select { background: transparent; border: none; color: #405167; font-size: 12px; cursor: pointer; }

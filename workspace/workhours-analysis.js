@@ -84,7 +84,7 @@ export function renderHourAnalysis(host,ctx,initial) {
     const openEntry=trigger=>openWorkhourForm(ctx,{projectId:trigger.dataset.entryProject || params.get('project') || ctx.route.query.get('project') || '',
       date:r.date,memberId:detailMode==='personal' && (focusedManager || r.managerId!=='all')?manager?.id || '':'',trigger,
       afterSave:async()=>{await ctx.reload({draw:false});if(host.isConnected)await load();}});
-    const top=ctx.root.querySelector('[data-overview-hour],[data-analysis-hour]');
+    const top=ctx.root.querySelector('[data-analysis-hour]');
     if(top){top.disabled=!ctx.data.projects.length;top.onclick=()=>openEntry(top);}
     const detailHtml=projects.map(p=>{
       const projectUrl='#/projects/'+encodeURIComponent(p.id)+'?'+new URLSearchParams({tab:'delivery',from:ctx.route.page,back:back.toString()});

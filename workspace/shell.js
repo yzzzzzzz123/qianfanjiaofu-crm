@@ -1,3 +1,4 @@
+import './glasswork.js';
 import { icon } from './icons.js';
 import { renderMinutes } from './minutes.js';
 import {renderCustomer} from './customer.js';
@@ -175,6 +176,10 @@ function openSearch() {
   searchInput.value = ''; searchResults(); searchDialog.showModal(); searchInput.focus();
 }
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
+document.querySelector('.skip').addEventListener('click',event=>{
+  event.preventDefault();
+  root.focus();
+});
 document.getElementById('find').addEventListener('click',openSearch);
 document.getElementById('close-find').addEventListener('click',()=>searchDialog.close());
 searchInput.addEventListener('input',searchResults);
@@ -198,7 +203,33 @@ window.navigation?.addEventListener('navigate',event=>{
   if (!confirmPlanningLeave()) event.preventDefault();
   else approvedHashUrl=event.destination.url;
 });
-window.addEventListener('hashchange',()=>{if(render()!==false){navState();window.scrollTo(0,0);}});
+function projectContext(hash) {
+  const [path, search = ''] = hash.split('?');
+  const query = new URLSearchParams(search);
+  query.delete('tab');
+  query.sort();
+  return path + '?' + query.toString();
+}
+window.addEventListener('hashchange',()=>{
+  const tabs=root.querySelector('.project-section-tabs');
+  // A project URL without a tab shows the default panel, including on history traversal.
+  const nextTab=tabs && renderedHref && projectContext(new URL(renderedHref).hash)===projectContext(location.hash);
+  const tabTop=nextTab && tabs.getBoundingClientRect().top;
+  const indexTop=nextTab && root.querySelector('.project-index-list').scrollTop;
+  const focusTab=nextTab && tabs.contains(document.activeElement);
+  if(render()===false)return;
+  navState();
+  if(!nextTab){window.scrollTo(0,0);return;}
+
+  const currentTabs=root.querySelector('.project-section-tabs');
+  const panel=root.querySelector('.project-section-body');
+  // Reserve the visible part of the panel while shorter or asynchronous content loads.
+  const panelOffset=panel.getBoundingClientRect().top-currentTabs.getBoundingClientRect().top;
+  panel.style.minHeight=Math.max(0,window.innerHeight-tabTop-panelOffset)+'px';
+  root.querySelector('.project-index-list').scrollTop=indexTop;
+  if(focusTab) currentTabs.querySelector('[aria-current]').focus({preventScroll:true});
+  window.scrollBy({top:currentTabs.getBoundingClientRect().top-tabTop,behavior:'instant'});
+});
 document.getElementById('navigation').addEventListener('click',e=>{if(e.target.closest('a'))navState();});
 document.getElementById('refresh').addEventListener('click',async()=>{
   try{if (await reload()!==false) toast('数据已刷新');}catch(error){toast(error.message);}

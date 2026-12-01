@@ -54,7 +54,7 @@
 .rec-secondary{display:block;margin-top:3px;font-size:11.5px;color:var(--muted,#68788e);overflow-wrap:anywhere}
 .rec-muted{color:var(--muted,#718096)}
 .rec-badge{display:inline-flex;align-items:center;gap:5px;border-radius:5px;padding:2px 8px;line-height:1.55;font-size:12px;font-weight:520;white-space:nowrap}
-.rec-gray{background:#edf1f5;color:#4f6074}.rec-green{background:#e7f5ef;color:#226a4f}
+.rec-gray{background:#edf1f5;color:#4f6074}.rec-green{background:#e7eaf5;color:#22306a}
 .rec-amber{background:#fcf2da;color:#855c14}.rec-red{background:#fceceb;color:#ab4640}.rec-blue{background:#eaf1ff;color:#315da8}
 .rec-paging{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 19px;border-top:1px solid var(--line,#dde4ed);color:var(--muted,#6b7a90);font-size:12px;font-variant-numeric:tabular-nums}
 .rec-pagebtn{font-size:12px;min-height:29px;padding:4px 9px}
@@ -112,7 +112,7 @@
 .comm-signal-pending p{color:var(--muted)}
 .comm-signal.comm-todo{color:#806123;background:#fdf8eb;border-color:#f2e6c9}
 .comm-signal.comm-risk{color:#933c44;background:#fff2f2;border-color:#f4dcdd}
-.comm-signal.comm-opportunity{color:#2e705b;background:#edf8f2;border-color:#d8eee3}
+.comm-signal.comm-opportunity{color:#2e3b70;background:#edeff8;border-color:#d8dcee}
 .comm-signal:is(.comm-todo,.comm-risk,.comm-opportunity) :is(h4,p){color:inherit}
 .comm-risk-button{min-height:34px;color:#933c44;border-color:#eac7ca;background:transparent;white-space:normal;font-size:12px;padding:5px 9px}
 .comm-card footer{margin-top:auto;padding-top:4px}

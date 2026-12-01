@@ -1,7 +1,7 @@
 @import url("./workload-charts.css");
 .hours-chart-surface{--heat-empty:#eef3f8;--heat-1:#dceeff;--heat-2:#b4d8fb;--heat-3:#80b7ee;--heat-4:#286db2;--heat-5:#124d8d;
   --surface-solid:#fff;--ink2:#425568;--ink3:#62768a;--text-title:#172b46;--text-body:#364b62;--bg:#fff;--card:#fff;--brand:#165ec9;
-  --control-border:#d7e2ec;--chart-2:#398d83;--accent-glow:transparent;padding:12px 17px}
+  --control-border:#d7e2ec;--chart-2:#394a8d;--accent-glow:transparent;padding:12px 17px}
 .wc-tooltip{--tooltip-bg:#203349;--tooltip-text:#fff;--tooltip-surface:#203349;--glass-border:#344e69}
 .hours-body,.hours-content{display:grid;gap:16px;min-width:0}
 .hours-content .hours-stats,.hours-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
@@ -14,7 +14,7 @@
 .hours-breakdown li b{font-weight:600;font-variant-numeric:tabular-nums}
 .hours-breakdown progress{appearance:none;width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;background:#e8edf4}
 .hours-breakdown progress::-webkit-progress-bar{background:#e8edf4}.hours-breakdown progress::-webkit-progress-value{background:#3277b8}
-.hours-breakdown:nth-child(2) progress::-webkit-progress-value{background:#429484}
+.hours-breakdown:nth-child(2) progress::-webkit-progress-value{background:#425294}
 .hour-heat .hour-weekend{color:#855123;background:#fff7e8}
 .hours-filters{min-width:0;max-width:100%}
 .hours-day-project{margin:0 16px 16px;border:1px solid var(--line);border-radius:8px}
@@ -73,7 +73,7 @@
 .daily-analysis .rec-metric{min-width:0;padding:14px var(--daily-inset)}
 .daily-analysis .rec-metric strong{font-size:clamp(19px,2.3vw,32px);line-height:1.2;letter-spacing:0}
 .daily-analysis .rec-metric strong>span{font-size:12px;letter-spacing:0;font-weight:500;color:var(--muted)}
-.daily-metric-personal strong{color:#165d9e}.daily-metric-team strong{color:#16664f}
+.daily-metric-personal strong{color:#165d9e}.daily-metric-team strong{color:#162666}
 .daily-analysis .hours-detail>header{justify-content:space-between;align-items:center;flex-wrap:wrap;gap:7px 12px}
 .daily-analysis .hours-detail>header :is(time,small){font-size:12px;color:var(--muted);white-space:nowrap}
 .daily-analysis .hours-detail>header time{font-variant-numeric:tabular-nums}

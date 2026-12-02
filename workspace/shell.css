@@ -111,12 +111,16 @@ a {color:var(--brand)}
 .frame-body {margin-left:var(--rail-size);min-width:0}
 .top-bar {height:70px;display:flex;align-items:center;gap:17px;padding:0 30px;background:#fff;border-bottom:1px solid var(--line)}
 .breadcrumb,.top-actions,.search-trigger {display:flex;align-items:center}
-.breadcrumb {gap:8px;color:var(--muted);font-size:13px;white-space:nowrap}.breadcrumb i {display:inline-flex}.breadcrumb i svg {width:13px;height:13px;color:#97a5b6}.breadcrumb strong {color:var(--ink);font-weight:600}
-.top-actions {margin-left:auto;gap:12px}
-.view-switch {display:flex;align-items:center;gap:10px;white-space:nowrap}
-.view-switch-mode {font-size:12px;font-weight:600;color:#885a1a}
-.view-switch-choice {display:flex;align-items:center;flex-shrink:0;position:relative}
-.view-switch-choice select {appearance:none;width:100%;height:36px;border:1px solid #b9c9db;border-radius:6px;background:#fff;color:var(--ink);padding:0 28px 0 72px;font-size:13px;font-weight:600;cursor:pointer}
+.breadcrumb {min-width:0;gap:8px;color:var(--muted);font-size:13px;white-space:nowrap}
+.breadcrumb>span,.breadcrumb>i {flex:none}
+.breadcrumb i {display:inline-flex}.breadcrumb i svg {width:13px;height:13px;color:#97a5b6}
+.breadcrumb strong {min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
+.top-actions {min-width:0;margin-left:auto;gap:12px}
+.top-actions>:is(.search-trigger,.top-signout,.icon-button) {flex:none}
+.view-switch {display:flex;min-width:0;align-items:center;gap:10px;white-space:nowrap}
+.view-switch-mode {flex:none;font-size:12px;font-weight:600;color:#885a1a}
+.view-switch-choice {display:flex;align-items:center;min-width:0;max-width:255px;position:relative}
+.view-switch-choice select {appearance:none;width:100%;min-width:0;height:36px;border:1px solid #b9c9db;border-radius:6px;background:#fff;color:var(--ink);padding:0 28px 0 72px;font-size:13px;font-weight:600;text-overflow:ellipsis;cursor:pointer}
 .view-switch-choice select:hover {background:#f7faff;border-color:#789ac0}
 .view-switch-choice select:disabled {opacity:.65;cursor:wait}
 .view-switch-choice>span {position:absolute;left:10px;pointer-events:none;padding-right:8px;border-right:1px solid var(--line);color:var(--muted);font-size:12px}
@@ -177,7 +181,7 @@ a {color:var(--brand)}
 .tool-card h2 {font-size:16px;margin:0 0 10px}.tool-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
 .tool-info {margin:10px 0 18px;color:var(--muted)}
 .team-table {overflow:auto;padding:0}.team-table table {border-collapse:collapse;width:100%;font-size:13px}.team-table :is(th,td){text-align:left;padding:11px 16px;border-bottom:1px solid var(--line)}.team-table th {color:var(--muted);font-weight:550;background:#f7f9fc}.team-table tr:last-child td {border-bottom:0}.team-table th:first-child {border-radius:10px 0 0 0}.team-table a {color:var(--brand);text-decoration:none}.team-table a:hover {text-decoration:underline}
-@media (max-width:1040px) {
+@media (max-width:1180px) {
   .top-actions:has(.view-switch:not([hidden])) .search-trigger {min-width:33px;justify-content:center;padding:0;background:transparent;border:0}
   .top-actions:has(.view-switch:not([hidden])) .search-trigger :is(span:nth-child(2),kbd) {display:none}
 }
@@ -199,14 +203,12 @@ a {color:var(--brand)}
 @media(max-width:940px) {
   .top-bar:has(.developer-live:not([hidden])) {height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto auto 33px;gap:6px 8px;padding-block:8px}
   .top-bar:has(.developer-live:not([hidden])) .top-actions {display:contents}
-  .top-bar:has(.developer-live:not([hidden])) .breadcrumb {grid-area:1/1;min-width:0;overflow:hidden}
-  .top-bar:has(.developer-live:not([hidden])) .breadcrumb strong {overflow:hidden;text-overflow:ellipsis}
+  .top-bar:has(.developer-live:not([hidden])) .breadcrumb {grid-area:1/1}
   .top-bar:has(.developer-live:not([hidden])) .search-trigger {grid-area:1/2}
   .top-bar:has(.developer-live:not([hidden])) .top-signout {grid-area:1/3}
   .top-bar:has(.developer-live:not([hidden])) #refresh {grid-area:1/4}
-  .top-bar:has(.developer-live:not([hidden])) .view-switch {grid-area:2/1/3/3;min-width:0}
-  .top-bar:has(.developer-live:not([hidden])) .view-switch-choice {flex:1;min-width:0;max-width:255px}
-  .top-bar:has(.developer-live:not([hidden])) .view-switch-choice select {text-overflow:ellipsis}
+  .top-bar:has(.developer-live:not([hidden])) .view-switch {grid-area:2/1/3/3}
+  .top-bar:has(.developer-live:not([hidden])) .view-switch-choice {flex:1}
   .top-bar:has(.developer-live:not([hidden])) .developer-live {grid-area:2/3/3/5;justify-self:end}
 }
 @media(max-width:530px) {

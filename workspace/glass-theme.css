@@ -42,7 +42,7 @@ body {
 }
 #rail .nav-link[aria-current=page] .ui-icon {color:#e4edff}
 #rail .rail-bottom {border-color:#d7e6ff2b}
-#rail .rail-bottom small,#rail .signout {color:#e1eafa}
+#rail .rail-bottom small {color:#e1eafa}
 #rail .org-icon {color:#e3e9ff;background:#3b558366}
 #frame .top-bar {
   position:relative;z-index:10;background:rgba(248,251,255,.72);
@@ -187,8 +187,6 @@ dialog[open] .rec-workform>footer {background:#f5f8fde8}
   #main :is(.rec-panel,.rec-metrics,.ov-panel,.hours-stats>.rec-metric),#main .hours-nav {border:1px solid CanvasText}
 }
 #main .rec-metrics.hours-stats {background:transparent;border:0;box-shadow:none}
-#rail .signout {background:transparent;border:0;padding:2px 3px;text-decoration:underline;text-underline-offset:3px}
-#rail .signout:hover {color:#fff}
 #main .hours-stats .rec-metric strong .stat-unit {font-size:.48em;font-weight:600;letter-spacing:0;color:#3c4c69}
 #main .dash-summary {gap:10px;overflow:visible;border:0;border-radius:0;background:transparent}
 #main .dash-summary>div {padding:14px 17px;background:var(--sea-glass);border:1px solid var(--sea-edge);border-radius:14px;box-shadow:var(--sea-shadow)}

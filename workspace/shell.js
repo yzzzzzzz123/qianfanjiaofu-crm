@@ -8,6 +8,7 @@ import { renderArchive,renderSettings } from './management.js';
 import { renderRecords, openProjectForm, openActivityForm } from './records.js';
 import {confirmPlanningLeave,releasePlanningGuard} from './planning.js';
 import { ensureSession, isProjectOnlyPerson, isProjectPeoplePage, logout, publicOwnerNames, switchView, watchDeveloperView, workspaceFetch } from './auth.js';
+import { startPresence } from './presence.js';
 
 const modules = [
   ['overview','总览','grid'], ['projects','项目','briefcase'], ['workhours','工时填报','clock'],
@@ -276,11 +277,14 @@ async function start() {
     }
     if (session.mode==='dingtalk' && session.user) {
       const info=document.querySelector('.rail-bottom>div:last-child');
-      info.innerHTML='<b>'+escapeHtml(isProjectOnlyPerson(session.user.name)?'项目成员':session.user.name)+'</b><small>'+(isManager()?'项目经理':'管理员')+
-        ' · <button type="button" class="signout">退出</button></small>';
-      info.querySelector('button').onclick=async()=>{if(!confirmPlanningLeave()) return;
+      info.querySelector('b').textContent=isProjectOnlyPerson(session.user.name)?'项目成员':session.user.name;
+      info.querySelector('small').textContent=isManager()?'项目经理':'管理员';
+      const signout=document.getElementById('signout');
+      signout.hidden=false;
+      signout.onclick=async()=>{if(!confirmPlanningLeave()) return;
         try{await logout();releasePlanningGuard();location.reload();}catch(err){toast(err.message);}};
     }
+    startPresence(session,()=>readRoute().page);
     await reload();
   } catch(error) {
     const target=frame.hidden?authRoot:root;

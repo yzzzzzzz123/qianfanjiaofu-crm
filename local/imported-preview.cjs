@@ -13,6 +13,7 @@ const assets = new Map([
   ['shell.css', 'text/css'], ['overview.css', 'text/css'], ['records.css', 'text/css'],
   ['shell.js', 'text/javascript'], ['overview.js', 'text/javascript'], ['records.js', 'text/javascript'], ['minutes.js', 'text/javascript'],
   ['icons.js', 'text/javascript'], ['app-url.js', 'text/javascript'], ['brand.png', 'image/png'], ['auth.js','text/javascript'],
+  ['presence.js','text/javascript'],
   ['auth.css','text/css'], ['dingtalk-sdk-3.0.12.js','text/javascript'],
   ['glass-theme.css','text/css'], ['glasswork.js','text/javascript'], ['lens.js','text/javascript']
 ]);

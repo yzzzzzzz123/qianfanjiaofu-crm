@@ -39,6 +39,15 @@
             <span class="view-switch-mode">开发者模式</span>
             <span class="view-switch-choice"><span aria-hidden="true">切换身份</span><select id="view-target" aria-label="切换业务身份"></select><i data-icon="chevron-down"></i></span>
           </label>
+          <details id="developer-live" class="developer-live" hidden>
+            <summary aria-label="查看实时在线成员"><span class="live-signal" aria-hidden="true"></span><b>LIVE</b><span data-live-count aria-live="polite">连接中</span><span data-live-chevron aria-hidden="true"></span></summary>
+            <section class="developer-live-popover" aria-label="当前使用人">
+              <header><div><b>谁正在使用</b><p>全站使用状态 · 每 15 秒更新</p></div><span data-live-active></span></header>
+              <div class="developer-live-list" aria-live="polite"></div>
+              <footer><time></time>仅开发人员可见</footer>
+            </section>
+          </details>
+          <button type="button" class="top-signout" id="signout" hidden>退出登录</button>
           <button class="icon-button" id="refresh" aria-label="刷新数据" title="刷新数据" data-icon="refresh"></button>
         </div>
       </header>

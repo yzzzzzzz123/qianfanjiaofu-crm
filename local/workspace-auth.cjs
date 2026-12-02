@@ -6,6 +6,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const { createNotableAdapter } = require('../app/lib/backend-adapter');
 const {overlayRoster}=require('./workspace-admin.cjs');
 const {safeLoginNext,browserAuthorizeUrl,browserProfile}=require('./workspace-browser-login.cjs');
+const {createPresence}=require('./workspace-presence.cjs');
 
 const sessionSeconds = 7200;
 const flowSeconds = 300;
@@ -168,6 +169,7 @@ function createWorkspaceAuth(projectRoot, { fetchImpl=global.fetch, now=Date.now
   }
   const file = configFile(projectRoot,env);
   const sessions = new Map(), flows = new Map(), usedCodes = new Map(), browserFlows = new Map();
+  const presence = createPresence(now);
   const previewFile = path.join(projectRoot,'.private','enterprise','dingtalk-auth.json');
   const previews = new Map();
   let lastRoster;
@@ -206,7 +208,7 @@ function createWorkspaceAuth(projectRoot, { fetchImpl=global.fetch, now=Date.now
     let parsed;
     try { parsed = settings(JSON.parse(contents.replace(/^\uFEFF/,'')), env); } catch { throw configError(); }
     // A role or binding change invalidates existing sessions and outstanding exchanges immediately.
-    sessions.clear(); flows.clear(); usedCodes.clear(); browserFlows.clear(); previews.clear();
+    sessions.clear(); flows.clear(); usedCodes.clear(); browserFlows.clear(); previews.clear(); presence.clear();
     cached = { ...parsed, fingerprint, adapter:createNotableAdapter(parsed,fetchImpl) };
     return cached;
   }
@@ -319,7 +321,7 @@ function createWorkspaceAuth(projectRoot, { fetchImpl=global.fetch, now=Date.now
           if (!actor) {loginFailure('member_not_authorized',null,profile,conf.corpId);redirect(home('denied',entry.next));return null;}
           const fresh=token(),seconds=Math.min(sessionSeconds,profile.seconds);
           remember(sessions,hash(fresh),{profile,expires:now()+seconds*1000,activeId:actor.developer?.activeId,accessVersion:actor.accessVersion});
-          if (session) sessions.delete(hash(session));
+          if (session) forgetSession(session);
           res.setHeader('Set-Cookie',[cookie(scope,'session',fresh,seconds),cookie(scope,'flow','',0)]);
           redirect(conf.basePath+'/'+entry.next);return null;
         } catch (error) {
@@ -373,13 +375,36 @@ function createWorkspaceAuth(projectRoot, { fetchImpl=global.fetch, now=Date.now
           return active && actor.accessVersion===active.accessVersion ? true : false;
         };
       }
+      if (route === '/api/auth/presence') {
+        if (req.method !== 'POST') throw fail(405,'请求方式不正确');
+        if (!actor || !record || !conf) throw fail(401,'请先通过钉钉登录交付工作台');
+        const body = await authBody(req,actor.origin);
+        // Switching identity leaves the developer session out of member counts.
+        if (!actor.developer) {
+          if (!actor.verifyView()) throw fail(401,'请先通过钉钉登录交付工作台');
+          presence.touch(hash(session),body);
+        }
+        reply(req,res,200,{ok:true}); return null;
+      }
+      if (route === '/api/developer/presence') {
+        if (req.method !== 'GET') throw fail(405,'请求方式不正确');
+        if (!actor || !record) throw fail(401,'请先登录交付工作台');
+        if (!actor.developer) throw fail(403,'在线成员仅开发者可查看');
+        const data = presence.read(sessionHash=>{
+          const entry = sessions.get(sessionHash);
+          if (!conf || !entry || entry.expires <= now()) return null;
+          const member = enterpriseIdentity(allowed,entry.profile,entry.activeId);
+          return member && !member.developer && member.accessVersion===entry.accessVersion ? member : null;
+        });
+        reply(req,res,200,data); return null;
+      }
       if (route === '/api/auth/dingtalk' || route === '/api/auth/logout') {
         if (req.method !== 'POST') throw fail(405,'请求方式不正确');
         if (!conf || host !== conf.host) throw fail(403,'请从已配置的企业应用地址使用钉钉免登');
         const body = await authBody(req,conf.publicOrigin);
         const nonce = getCookie(req,scope.flow);
         if (route.endsWith('/logout')) {
-          if (session) sessions.delete(hash(session));
+          if (session) forgetSession(session);
           if (nonce) flows.delete(hash(nonce));
           res.setHeader('Set-Cookie',[cookie(scope,'session','',0),cookie(scope,'flow','',0)]);
           reply(req,res,200,sessionInfo(conf,null)); return null;
@@ -398,7 +423,7 @@ function createWorkspaceAuth(projectRoot, { fetchImpl=global.fetch, now=Date.now
         if (!actor) throw fail(403,'当前钉钉成员未获交付工作台授权，请联系管理员');
         const fresh = token();
         remember(sessions,hash(fresh),{profile,expires:now()+sessionSeconds*1000,activeId:actor.developer?.activeId,accessVersion:actor.accessVersion});
-        if (session) sessions.delete(hash(session));
+        if (session) forgetSession(session);
         res.setHeader('Set-Cookie',[cookie(scope,'session',fresh,sessionSeconds),cookie(scope,'flow','',0)]);
         reply(req,res,200,sessionInfo(conf,actor)); return null;
       }
@@ -412,6 +437,11 @@ function createWorkspaceAuth(projectRoot, { fetchImpl=global.fetch, now=Date.now
       reply(req,res,err.status || 503,{error:err.status ? err.message : '钉钉免登暂时不可用'});
       return null;
     }
+  }
+  function forgetSession(session) {
+    const key = hash(session);
+    sessions.delete(key);
+    presence.drop(key);
   }
   function scheduledMinutesMembers(state=readMemberState()) {
     const conf=config();

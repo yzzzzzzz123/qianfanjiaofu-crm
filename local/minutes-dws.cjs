@@ -131,16 +131,23 @@ function directoryVerifier(projectRoot,fetchImpl=global.fetch) {
   };
 }
 async function verifyAccount(call,session,member,resolveDirectory) {
-  if (session.corpId!==member.corpId) throw mismatch();
   const status=await call(['auth','status']);
   if (status.authenticated!==true || status.token_valid!==true) throw expired();
   if (status.corp_id!==session.corpId || String(status.user_id)!==session.dwsId) throw mismatch();
   const self=(await call(['contact','user','get-self'])).result;
   if (!Array.isArray(self)) throw invalid();
-  const matching=self.map(r=>r?.orgEmployeeModel).filter(r=>r?.corpId===member.corpId);
+  const matching=self.map(r=>r?.orgEmployeeModel).filter(r=>r?.corpId===session.corpId);
   if (matching.length!==1) throw mismatch();
   const row=matching[0], ids=[row.userId,row.userid].filter(value=>value!=null);
   if (!ids.length || !ids.every(id=>String(id)===session.dwsId)) throw mismatch();
+  const name=asText(row.orgUserName)||session.name||member.name;
+  if (session.corpId!==member.corpId) {
+    if (!member.unionId || typeof resolveDirectory!=='function') throw mismatch();
+    const anchor=await resolveDirectory(member,row);
+    if (anchor?.userId!==member.userId || anchor.unionId!==member.unionId) throw mismatch();
+    // Other organizations are pinned to their own DWS profile and verified against the CRM member.
+    return {corpId:session.corpId,userId:session.dwsId,unionId:anchor.unionId,name,organization:session.organization};
+  }
   let orgId=row.orgUserId,unionId=row.unionId;
   if (!orgId) {
     const canResolve=resolveDirectory && row.orgUserMobile && row.stateCode && member.unionId;
@@ -168,7 +175,7 @@ async function verifyAccount(call,session,member,resolveDirectory) {
     }
   }
   if (orgId!==member.userId || unionId && member.unionId && unionId!==member.unionId) throw mismatch();
-  return {corpId:session.corpId,userId:orgId,...(unionId && {unionId}),name:asText(row.orgUserName)||session.name||member.name,
+  return {corpId:session.corpId,userId:orgId,...(unionId && {unionId}),name,
     organization:session.organization};
 }
 

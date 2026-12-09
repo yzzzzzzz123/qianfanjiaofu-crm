@@ -322,7 +322,7 @@ function buildList(ctx) {
     const rows=enriched(data.milestones).filter(r=>matchesProject(r) && (!status || status===r.status) && findText(r,['projectName','projectClient','name','sourceText'],term));
     return {rows,all:data.milestones.length,item:'条阶段记录',search:'搜索项目、阶段或交付内容',
       filters:selectFilter('status','状态',data.milestones.map(m=>m.status),query),
-      cols:[projectCol('milestones'),textCol('name','阶段'),col('status','状态',m=>badge(m.status)),textCol('dueOn','计划完成'),col('sourceText','阶段记录',m=>display(m.sourceText),'rec-wrap'),
+      cols:[projectCol('milestones'),textCol('name','阶段'),col('status','状态',m=>badge(m.status)),textCol('dueOn','计划完成 / 上线日期'),col('sourceText','阶段记录',m=>display(m.sourceText),'rec-wrap'),
         col('','操作',m=>'<a class="rec-link" href="'+esc(routeToRecord(ctx,'projects',m.projectId,'delivery'))+'">查看 / 更新阶段</a>')]};
   }
   const rows=enriched(data.activities).filter(r=>matchesProject(r) && (!query.get('kind') || r.kind===query.get('kind')) && findText(r,['projectName','projectClient','body','kind'],term))
@@ -554,6 +554,12 @@ function renderProject(ctx,p) {
 function renderProjectWorkspace(ctx,projects) {
   const {query,id}=ctx.route;
   const term=(query.get('q')||'').trim().toLocaleLowerCase(),owner=query.get('owner')||'',stage=query.get('stage')||'';
+  const filters=JSON.stringify([term,owner,stage]);
+  const previousList=ctx.root.querySelector('.project-index-list');
+  const sameList=previousList?.dataset.filters===filters;
+  const listTop=sameList?previousList.scrollTop:0;
+  const previousSelection=previousList?.querySelector('[aria-current]')?.dataset.projectId;
+  const focusedId=sameList && previousList.contains(document.activeElement)?document.activeElement.dataset.projectId:null;
   const filtered=projects.filter(p=>(!owner||people(p.owner).includes(owner))&&findText(p,['name','client','owner'],term));
   const rows=filtered.filter(p=>!stage || (p.stage||'待补阶段')===stage);
   const selected=id?ctx.data.projects.find(p=>p.id===id):rows[0];
@@ -571,7 +577,7 @@ function renderProjectWorkspace(ctx,projects) {
     '<div class="project-layout'+(id?' has-detail':'')+'"><aside class="project-index" aria-label="项目列表"><header><strong>项目</strong><span>'+rows.length+'</span></header><div class="project-index-list">'+
     (shown.length?shown.map(p=>{
       const renewal=renewalSummary(renewals.get(p.id)||[]),health=projectHealth(p,ctx.data);
-      return '<a class="project-index-item" href="'+esc(selectedHref(p))+'"'+(p===selected?' aria-current="true"':'')+'><strong>'+esc(p.name)+'</strong><span>'+display(p.client)+' · '+display(p.owner)+'</span><span>'+badge(p.stage)+' '+badge(health.level)+'</span><span>实际 '+(p.actualDays==null?'待填报':p.actualDays+' 人天')+' · 预计 '+(p.estimatedDays==null?'待评估':p.estimatedDays+' 人天')+'</span>'+(renewal?'<b>'+esc(renewal)+'</b>':'')+'</a>';
+      return '<a class="project-index-item" data-project-id="'+esc(p.id)+'" href="'+esc(selectedHref(p))+'"'+(p===selected?' aria-current="true"':'')+'><strong>'+esc(p.name)+'</strong><span>'+display(p.client)+' · '+display(p.owner)+'</span><span>'+badge(p.stage)+' '+badge(health.level)+'</span><span>实际 '+(p.actualDays==null?'待填报':p.actualDays+' 人天')+' · 预计 '+(p.estimatedDays==null?'待评估':p.estimatedDays+' 人天')+'</span>'+(renewal?'<b>'+esc(renewal)+'</b>':'')+'</a>';
     }).join(''):'<p class="rec-empty">当前筛选下暂无项目</p>')+'</div><footer>'+links+'</footer></aside><article class="project-reader" aria-label="项目详情"></article></div></div>';
   const form=ctx.root.querySelector('.ledger-filters');
   bindLedgerFilters(form,values=>ctx.navigate('projects','',paramsWith(new URLSearchParams(listQuery),values)));
@@ -580,6 +586,16 @@ function renderProjectWorkspace(ctx,projects) {
   const reader=ctx.root.querySelector('.project-reader');
   if(selected) renderProject({...ctx,root:reader,route:{...ctx.route,id:selected.id}},selected);
   else reader.innerHTML='<p class="rec-empty">'+(id?'项目记录不存在或不在可见范围内':'选择一个项目查看投入、交付进度和待处理事项')+'</p>';
+  const list=ctx.root.querySelector('.project-index-list');
+  list.dataset.filters=filters;
+  list.scrollTop=listTop;
+  const selectedItem=list.querySelector('[aria-current]');
+  if (selectedItem && list.clientHeight && (!sameList || previousSelection!==selected.id)) {
+    const viewport=list.getBoundingClientRect(),item=selectedItem.getBoundingClientRect();
+    if (item.top<viewport.top) list.scrollTop+=item.top-viewport.top;
+    else if (item.bottom>viewport.bottom) list.scrollTop+=item.bottom-viewport.bottom;
+  }
+  if (focusedId) [...list.querySelectorAll('.project-index-item')].find(item=>item.dataset.projectId===focusedId)?.focus({preventScroll:true});
 }
 function renderOps(ctx,o) {
   const project=ctx.data.projects.find(p=>p.id===o.projectId);

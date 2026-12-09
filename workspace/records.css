@@ -209,6 +209,8 @@
  .minute-table th:not(:first-child){width:68px}
  .minute-table :is(th,td):not(:first-child){padding-left:4px;padding-right:4px}
  .minute-table .minute-title,.minute-table .minute-row-actions{font-size:12px}
+ .minute-table .minute-row-actions button{display:block}
+ .minute-table .minute-row-actions button+button{margin-top:4px}
  .minute-table .rec-badge{font-size:11px;padding:2px 4px}
 }
 .minute-message{padding:10px 13px;margin-bottom:14px;border-radius:7px;color:#285988;background:#edf4fc;line-height:1.5;font-size:13px;overflow-wrap:anywhere}

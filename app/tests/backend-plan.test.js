@@ -95,51 +95,56 @@ test('计划与实际日期只接受真实 YYYY-MM-DD，拒绝溢出日期、时
   assert.equal(leap.fields['实际完成'],'2000-02-29');
   const sameDay=await create(app,TABLES.milestones,milestone({'计划开始':'2000-02-29','计划完成':'2000-02-29','实际完成':'2000-02-29','状态':'已完成'}));
   assert.equal(sameDay.fields['计划开始'],sameDay.fields['计划完成']);
+  for(const date of ['1999-12-31','2001-01-02']){
+    const point=await create(app,TABLES.milestones,milestone({'计划开始':date,'计划完成':date,'实际完成':date,'状态':'已完成'}));
+    assert.deepEqual(['计划开始','计划完成','实际完成'].map(field=>point.fields[field]),[date,date,date]);
+  }
 });
 
-test('计划结束不可早于开始；实际不可早于开始或晚于上海今天，允许延期完成',async t=>{
+test('阶段可提前或延期完成，实际日期上限为上海今天',async t=>{
   const app=setup(t),today=shanghaiToday(),tomorrow=nextDay(today);
   for(const [table,make,start] of [[TABLES.projects,project,'开始日期'],[TABLES.milestones,milestone,'计划开始']]){
-    for(const fields of [{[start]:'2000-01-20','计划完成':'2000-01-19'},{'实际完成':'1999-12-31'},{'实际完成':tomorrow}]){
+    for(const fields of [{[start]:'2000-01-20','计划完成':'2000-01-19'},{'实际完成':tomorrow}]){
       await assert.rejects(create(app,table,make(fields)),invalid);
     }
     const late=await create(app,table,make({'计划完成':'2000-01-20','实际完成':today,...(table===TABLES.milestones?{'状态':'已完成'}:{})}));
     assert.equal(late.fields['实际完成'],today,'今天可以登记实际完成，即使已晚于计划');
   }
+  await assert.rejects(create(app,TABLES.projects,project({'实际完成':'1999-12-31'})),invalid);
+  const early=await create(app,TABLES.milestones,milestone({'实际完成':'2000-01-05','状态':'已完成'}));
+  assert.equal(early.fields['实际完成'],'2000-01-05');
   const planned=await create(app,TABLES.projects,project({'开始日期':tomorrow,'计划完成':nextDay(tomorrow)}));
   assert.equal(planned.fields['开始日期'],tomorrow,'未来计划日期应允许');
 });
 
-test('多阶段允许重叠且可落在项目边界；阶段不得超出所属项目已填总体计划',async t=>{
+test('多阶段允许重叠并可跨越项目总体计划起止日期',async t=>{
   const app=setup(t);
   const first=await create(app,TABLES.milestones,milestone({'里程碑名称':'阶段甲','计划开始':'2000-01-01','计划完成':'2000-07-01'}),pm);
   const second=await create(app,TABLES.milestones,milestone({'里程碑名称':'阶段乙','计划开始':'2000-06-01','计划完成':'2000-12-31'}),pm);
   assert.notEqual(first.id,second.id);
-  for(const fields of [{'计划开始':'1999-12-31'},{'计划完成':'2001-01-01'}]){
-    await assert.rejects(create(app,TABLES.milestones,milestone(fields),pm),invalid);
-    await assert.rejects(update(app,TABLES.milestones,first.id,fields,pm),invalid);
-  }
+  const dates={'计划开始':'1999-12-31','计划完成':'2001-01-01'};
+  const outside=await create(app,TABLES.milestones,milestone(dates),pm);
+  assert.equal(outside.fields['计划开始'],dates['计划开始']);
+  assert.equal(outside.fields['计划完成'],dates['计划完成']);
+  await update(app,TABLES.milestones,first.id,{...dates,'实际完成':dates['计划完成'],'状态':'已完成'},pm);
   const saved=await latest(app,TABLES.milestones,first.id);
-  assert.equal(saved.fields['计划开始'],'2000-01-01');
-  assert.equal(saved.fields['计划完成'],'2000-07-01');
-  // 总体计划允许先改，已有阶段另行调整，避免所有计划必须一次同步修改。
+  assert.equal(saved.fields['计划开始'],dates['计划开始']);
+  assert.equal(saved.fields['计划完成'],dates['计划完成']);
+  assert.equal(saved.fields['实际完成'],dates['计划完成']);
   const narrowed=await update(app,TABLES.projects,projectId,{'计划完成':'2000-06-30'},pm);
   assert.equal(narrowed.fields['计划完成'],'2000-06-30');
   assert.equal((await latest(app,TABLES.milestones,second.id)).fields['计划完成'],'2000-12-31');
 });
 
-test('历史项目只填单侧或未填总体计划时，阶段按已有边界校验',async t=>{
+test('历史项目总体日期缺项时也可独立登记阶段计划',async t=>{
   const app=setup(t);
   const setBounds=fields=>app.store.mutate(s=>{const p=s.records[TABLES.projects].find(r=>r.id===projectId);delete p.fields['开始日期'];delete p.fields['计划完成'];Object.assign(p.fields,fields);});
-  setBounds({'开始日期':'2000-01-01'});
-  await create(app,TABLES.milestones,milestone({'计划完成':'2001-01-01'}));
-  await assert.rejects(create(app,TABLES.milestones,milestone({'计划开始':'1999-12-31'})),invalid);
-  setBounds({'计划完成':'2000-12-31'});
-  await create(app,TABLES.milestones,milestone({'计划开始':'1999-01-01'}));
-  await assert.rejects(create(app,TABLES.milestones,milestone({'计划完成':'2001-01-01'})),invalid);
-  setBounds({});
-  const noBounds=await create(app,TABLES.milestones,milestone({'计划开始':'1999-01-01','计划完成':'2001-01-01'}));
-  assert.equal(noBounds.fields['计划完成'],'2001-01-01');
+  for(const bounds of [{'开始日期':'2000-01-01'},{'计划完成':'2000-12-31'},{}]){
+    setBounds(bounds);
+    const stage=await create(app,TABLES.milestones,milestone({'计划开始':'1999-01-01','计划完成':'2001-01-01'}));
+    assert.equal(stage.fields['计划开始'],'1999-01-01');
+    assert.equal(stage.fields['计划完成'],'2001-01-01');
+  }
 });
 
 test('历史缺失或错误日期不阻止无关编辑；提交日期必须重新校验且可修复旧计划',async t=>{
@@ -172,8 +177,9 @@ test('已完成阶段必须有实际日期，旧完成记录无关编辑兼容�
   await assert.rejects(create(app,TABLES.milestones,milestone({'状态':'已完成'})),invalid);
   const stage=await create(app,TABLES.milestones,milestone(),pm);
   await assert.rejects(update(app,TABLES.milestones,stage.id,{'状态':'已完成'},pm),invalid);
-  const completed=await update(app,TABLES.milestones,stage.id,{'状态':'已完成','实际完成':'2000-01-20'},pm);
+  const completed=await update(app,TABLES.milestones,stage.id,{'状态':'已完成','实际完成':'2000-01-05'},pm);
   assert.equal(completed.fields['状态'],'已完成');
+  assert.equal(completed.fields['实际完成'],'2000-01-05');
   await assert.rejects(update(app,TABLES.milestones,stage.id,{'实际完成':null},pm),invalid);
   app.store.mutate(s=>{delete s.records[TABLES.milestones].find(r=>r.id===stage.id).fields['实际完成'];});
   const legacy=await update(app,TABLES.milestones,stage.id,{'交付物':'保留历史待补日期'},pm);
@@ -181,14 +187,15 @@ test('已完成阶段必须有实际日期，旧完成记录无关编辑兼容�
   await assert.rejects(update(app,TABLES.milestones,stage.id,{'状态':'已完成'},pm),invalid);
 });
 
-test('阶段改所属项目时重新校验权限及新项目范围；无效批量新增不产生部分写入',async t=>{
+test('转移阶段保留日期并核对所属项目权限，无效批量新增不产生部分写入',async t=>{
   const app=setup(t),stage=await create(app,TABLES.milestones,milestone(),pm);
   app.store.mutate(s=>{const p=s.records[TABLES.projects].find(r=>r.id===otherProjectId);p.fields['开始日期']='2000-02-01';p.fields['计划完成']='2000-02-29';});
   await assert.rejects(update(app,TABLES.milestones,stage.id,{'所属项目':linked(otherProjectId)},pm),forbidden);
-  await assert.rejects(update(app,TABLES.milestones,stage.id,{'所属项目':linked(otherProjectId)}),invalid);
-  const moved=await update(app,TABLES.milestones,stage.id,{'所属项目':linked(otherProjectId),'计划开始':'2000-02-01','计划完成':'2000-02-29'});
+  const moved=await update(app,TABLES.milestones,stage.id,{'所属项目':linked(otherProjectId)});
   assert.deepEqual(moved.fields['所属项目'],linked(otherProjectId));
+  assert.equal(moved.fields['计划开始'],stage.fields['计划开始']);
+  assert.equal(moved.fields['计划完成'],stage.fields['计划完成']);
   const before=(await app.service.read(owner,TABLES.milestones)).length;
-  await assert.rejects(app.service.write(owner,TABLES.milestones,'create',{records:[{fields:milestone({'里程碑名称':'合法批量阶段'})},{fields:milestone({'里程碑名称':'超界批量阶段','计划完成':'2001-01-01'})}]}),invalid);
+  await assert.rejects(app.service.write(owner,TABLES.milestones,'create',{records:[{fields:milestone({'里程碑名称':'合法批量阶段'})},{fields:milestone({'里程碑名称':'倒序批量阶段','计划完成':'2000-01-01'})}]}),invalid);
   assert.equal((await app.service.read(owner,TABLES.milestones)).length,before);
 });

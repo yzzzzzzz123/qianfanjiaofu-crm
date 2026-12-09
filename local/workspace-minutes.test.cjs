@@ -105,6 +105,34 @@ test('增量读取过程中停用成员时，旧请求无法保存听记',async 
   assert.equal(service().read(actor).records.length,0);
 });
 
+test('同一项目经理的两个本人授权组织独立续读，重复授权保留原来源',async t=>{
+  const {db,api,provider,approve,connect,service}=fixture(t),[admin,actor,other]=actors;
+  const original=await connect(actor);
+  const organization={...actor,minutesMember:{...actor.minutesMember,corpId:'dingOTHER',userId:'other-profile'}};
+  const {pending}=await api.begin(actor);
+  approve(pending.flowId,organization);
+  const extra=await api.poll(actor,{flowId:pending.flowId});
+  assert.notEqual(extra.sourceId,original.sourceId);
+  const calls=[];
+  provider.readIncremental=async ({member,identity})=>{
+    assert.deepEqual([member.corpId,member.userId],[actor.minutesMember.corpId,actor.minutesMember.userId]);
+    calls.push(identity.corpId);
+    return {complete:true,records:[{id:'same-upstream-id',title:'组织听记 '+identity.corpId}],next:''};
+  };
+  const running=service(()=>Date.parse('2026-11-27T04:00:00Z'));
+  assert.deepEqual(await syncDueSources(running,()=>[actor]),{complete:2,continuing:0,skipped:0,failed:0});
+  assert.deepEqual(calls.sort(),['dingOTHER','org']);
+  assert.equal(api.read(actor).records.length,2);
+  assert.equal(api.read(admin,{owner:actor.subject}).records.length,2);
+  assert.equal(api.read(other).records.length,0);
+  const before=db.prepare('SELECT * FROM minutes_sources WHERE id=?').get(original.sourceId);
+  const duplicate=await api.begin(actor);
+  approve(duplicate.pending.flowId,actor);
+  await assert.rejects(api.poll(actor,{flowId:duplicate.pending.flowId}),{code:'MINUTES_ORG_CONNECTED'});
+  assert.deepEqual(db.prepare('SELECT * FROM minutes_sources WHERE id=?').get(original.sourceId),before);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM minutes_sync_progress').get().n,2);
+});
+
 test('一次性收录保留已有摘要，单独标记上游尚未读到的内容',async t=>{
   const {api,provider,connect}=fixture(t),actor=actors[1];
   const {sourceId}=await connect(actor);
@@ -119,6 +147,35 @@ test('一次性收录保留已有摘要，单独标记上游尚未读到的内�
   assert.equal(rows.find(row=>row.id===recorded.id).summary,recorded.summary);
   assert.equal(rows.find(row=>row.id===recorded.id).keywords,'新关键词');
   assert.deepEqual(rows.find(row=>row.id==='missing-artifact').pendingArtifacts,['summary']);
+});
+
+test('删除本人未关联听记后，进行中的分页与重新收录都跳过删除记录',async t=>{
+  const {db,api,connect,provider,service}=fixture(t),[,actor,other]=actors;
+  const mine=await connect(actor),theirs=await connect(other);
+  for(const [member,source] of [[actor,mine],[other,theirs]]) await api.sync(member,{sourceId:source.sourceId});
+  const [row]=api.read(actor).records;
+  const input={sourceId:mine.sourceId,recordId:row.id,recordVersion:row.deleteVersion,confirmed:true};
+  assert.throws(()=>api.remove(other,input),status(404));
+  assert.throws(()=>api.remove(actor,{...input,confirmed:false}),status(400));
+  assert.throws(()=>api.remove(actor,{...input,recordVersion:'0'.repeat(64)}),status(409));
+
+  let finishRead;
+  provider.readIncremental=()=>new Promise(resolve=>{finishRead=resolve;});
+  const incremental=service().syncIncremental(actor,mine.sourceId);
+  const acting={...actor,developerSubject:'operator',developerName:'开发者'};
+  const deleted={sourceId:input.sourceId,recordId:input.recordId,deleted:true};
+  assert.deepEqual(api.remove(acting,input),deleted);
+  assert.deepEqual(api.remove(acting,input),deleted);
+  finishRead({complete:true,next:'',records:[{id:row.id,title:row.title}]});
+  assert.deepEqual(await incremental,{status:'complete',count:0});
+  assert.deepEqual(await api.sync(actor,{sourceId:mine.sourceId}),{count:0,sourceId:mine.sourceId});
+  assert.equal(api.read(actor).records.length,0);
+  assert.deepEqual(api.read(other).records.map(record=>record.id),[row.id]);
+  const audit=db.prepare("SELECT * FROM workspace_record_deletions WHERE kind='minutes'").all();
+  assert.equal(audit.length,1);
+  assert.equal(audit[0].operator_subject,'operator');
+  assert.equal(audit[0].acting_subject,actor.subject);
+  assert.equal(JSON.parse(audit[0].snapshot).summary,row.summary);
 });
 
 test('personal records follow the effective business account, independently of project and developer identity',async t=>{

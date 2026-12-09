@@ -44,7 +44,7 @@ test('计划保存与单阶段录入共用读模型，省略行保留，跨项�
   assert.equal(db.prepare('SELECT count(*) n FROM 工作台阶段').get().n,2);
   assert.throws(()=>call('plan','PUT',{revision:start.revision,stages:[]}),{status:409});
   assert.throws(()=>call('plan','PUT',{revision:next.revision,stages:[{...a,id:'elsewhere'}]}),{status:400});
-  for (const patch of [{name:'越界',planDate:'2026-01-01'},{name:'无实绩',status:'已完成'}]) {
+  for (const patch of [{name:'倒序',planDate:'2024-12-31'},{name:'无实绩',status:'已完成'}]) {
     assert.throws(()=>call('plan','PUT',{revision:next.revision,stages:[{...a,...patch}]}),{status:400});
   }
   const updated=updateSingleStage(db,design.id,{version:v,revision:design.revision+1,status:'已完成',actualDate:'2025-03-01'},helpers);
@@ -58,6 +58,77 @@ test('计划保存与单阶段录入共用读模型，省略行保留，跨项�
   assert.deepEqual(remaining.stages.map(s=>s.name),['验收']);
   const mark=db.prepare('SELECT * FROM workspace_plan_removals').get();
   assert.equal(mark.operator_subject,'dev');assert.equal(mark.owner_subject,'manager');assert.equal(JSON.parse(mark.original_json).name,'设计');
+});
+test('试运行-上线提前完成后能保存并回读实际日期与原计划',t=>{
+  const {call,db,helpers,v}=fixture(t);
+  const stage={name:'试运行-上线',planStart:'2025-02-24',planDate:'2025-03-30',status:'未开始'};
+  const open=call('plan','PUT',{revision:call('plan').revision,stages:[stage]});
+  const [row]=open.stages;
+  const saved=call('plan','PUT',{revision:open.revision,stages:[{id:row.id,status:'已完成',actualDate:'2025-02-20'}]});
+  const [reopened]=call('plan').stages;
+  assert.equal(reopened.actualDate,'2025-02-20');
+  assert.equal(reopened.planStart,stage.planStart);
+  assert.equal(reopened.planDate,stage.planDate);
+  const edited=updateSingleStage(db,row.id,{version:v,revision:saved.stages[0].revision,actualDate:'2025-02-19'},helpers);
+  assert.equal(edited.data.milestone.actualDate,'2025-02-19');
+});
+test('跨日阶段计划可晚于项目总体完成，快捷编辑可保存同天的实际完成',t=>{
+  const {call,db,helpers,v}=fixture(t);
+  const original=call('plan');
+  const [stage]=call('plan','PUT',{revision:original.revision,stages:[{name:'试运行-上线',planStart:'2025-06-16',
+    planDate:'2025-06-27',status:'进行中'}]}).stages;
+  const date='2025-07-27';
+  const result=updateSingleStage(db,stage.id,{version:v,revision:stage.revision,dueOn:date,actualDate:date,status:'已完成'},helpers);
+  assert.equal(result.status,200);
+  const plan=call('plan');
+  const [reopened]=plan.stages;
+  assert.deepEqual([reopened.planStart,reopened.planDate,reopened.actualDate,reopened.status],['2025-06-16',date,date,'已完成']);
+  assert.equal(plan.project.planEnd,original.project.planEnd);
+});
+test('项目计划开始前的单日立项可以登记三项相同日期',t=>{
+  const {call}=fixture(t);
+  const original=call('plan');
+  const [stage]=call('plan','PUT',{revision:original.revision,stages:[{name:'立项',planStart:'2025-01-02',
+    planDate:'2025-01-02',status:'未开始'}]}).stages;
+  const date='2024-12-31';
+  call('plan','PUT',{revision:call('plan').revision,stages:[{id:stage.id,status:'已完成',planStart:date,planDate:date,actualDate:date}]});
+  const [saved]=call('plan').stages;
+  assert.deepEqual([saved.planStart,saved.planDate,saved.actualDate],[date,date,date]);
+  assert.equal(call('plan').project.startDate,'2025-01-01');
+  const [extended]=call('plan','PUT',{revision:call('plan').revision,stages:[{id:stage.id,planDate:'2025-01-02'}]}).stages;
+  assert.equal(extended.planStart,date);
+  assert.equal(extended.planDate,'2025-01-02');
+});
+test('上线只保存一个日期，旧阶段优先回显实际日期，其他编辑保留原始日期',async t=>{
+  const {call,db,helpers,v}=fixture(t);
+  db.prepare(`INSERT INTO workspace_plan_stages(id,project_id,local_stage,name,plan_start,due_on,status,actual_date,revision,updated_at)
+    VALUES('old-launch','p',1,'上线','2025-02-01','2025-02-05','已完成','2025-02-06',1,'2025-02-06')`).run();
+  const original=call('plan');
+  const old=original.stages[0];
+  assert.equal(old.launchDate,'2025-02-06');
+  assert.equal(old.planStart,null);
+  assert.equal(old.actualDate,null);
+  const saved=call('plan','PUT',{revision:original.revision,stages:[{...old,deliverable:'上线说明'}]});
+  const storedDates=()=>({...db.prepare('SELECT plan_start,due_on,actual_date FROM workspace_plan_stages WHERE id=?').get(old.id)});
+  assert.deepEqual(storedDates(),{plan_start:'2025-02-01',due_on:'2025-02-05',actual_date:'2025-02-06'});
+  for (const launchDate of ['', '2025-02-29', '2099-01-01']) {
+    assert.throws(()=>call('plan','PUT',{revision:saved.revision,stages:[{id:old.id,launchDate}]}),{status:400});
+  }
+  const edited=updateSingleStage(db,old.id,{version:v,revision:saved.stages[0].revision,launchDate:'2025-02-07'},helpers);
+  assert.equal(edited.data.milestone.launchDate,'2025-02-07');
+  assert.deepEqual(storedDates(),{plan_start:'',due_on:'2025-02-07',actual_date:''});
+  const option={name:'上线',status:'未开始',launchDate:'2025-07-07'};
+  const empty=call('plan','PUT',{revision:call('plan').revision,stages:[],removedIds:[old.id]},'','',{name:'负责人',role:'owner'});
+  const [created]=call('plan','PUT',{revision:empty.revision,stages:[option]}).stages;
+  assert.equal(created.launchDate,option.launchDate);
+  assert.equal(created.planStart,null);
+  assert.equal(created.actualDate,null);
+  const xlsx=PlanExcel.write({project:{name:'项目'},stages:[option]});
+  const [imported]=(await PlanExcel.read(xlsx)).stages;
+  assert.equal(imported.launchDate,option.launchDate);
+  assert.equal(imported.planStart,null);
+  assert.equal(imported.planDate,null);
+  assert.equal(imported.actualDate,null);
 });
 test('只存原件、首版明细、缺失与零人天、原因和历史核定保持一致',async t=>{
   const {call}=fixture(t);

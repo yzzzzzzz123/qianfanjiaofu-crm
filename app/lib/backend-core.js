@@ -277,8 +277,7 @@ function createService({config,adapter,store,afterWrite}) {
         if(tableId===t.milestones) {
           const projectIds=links(f['所属项目']);
           if(projectIds.length!==1) throw bad('每个阶段必须且只能关联一个项目');
-          const project=projects.find(p=>rid(p)===projectIds[0]);
-          validatePlan({type:'milestone',fields:f,patch:req.fields,create:kind==='create',project:project.fields,normalizeDate:day,choice});
+          validatePlan({type:'milestone',fields:f,patch:req.fields,create:kind==='create',normalizeDate:day,choice});
         }
         if(tableId===t.timesheets) {
           const hours=Number(f['工时数']);

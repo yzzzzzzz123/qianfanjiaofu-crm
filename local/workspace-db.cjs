@@ -5,7 +5,7 @@ const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const {addProjectDetails,readWeights,updateWeights,setProjectManagement,updateProjectDetails,managementLog} = require('./project-management.cjs');
-const {planningRequest,updateSingleStage,stageOwners} = require('./workspace-planning.cjs');
+const {planningRequest,updateSingleStage,stageDetails} = require('./workspace-planning.cjs');
 const {applyWorkhourTotals,readWorkhours,readWorkhourAnalysis,saveWorkhours,noteWorkhours} = require('./workspace-workhours.cjs');
 const {readMemberSettings,updateMemberStatus,eligibleOwnerNames,validateOwnerAssignment,inactivePeople} = require('./workspace-admin.cjs');
 const { paymentSelect, attachPaymentTotals, savePayment } = require('./workspace-payments.cjs');
@@ -23,8 +23,10 @@ const projectSelect = `SELECT w.项目ID AS id, w.项目名称 AS name, w.客户
   w.项目阶段 AS stage, w.负责人 AS owner, w.开始日期 AS startDate, w.计划完成日期 AS planEnd, w.备注 AS note,
   coalesce(w."合同总额（元）",p."产品金额（元）"+p."开发服务包金额（元）") AS contract, w."已回款金额（元）" AS collected, w.原表行号 AS sourceRow,
   w.修订号 AS revision, w.维护时间 AS updatedAt, p.实际人天 AS actualDays, p.评估人天 AS estimatedDays
-  ,p.合同状态 AS contractStatus,p."产品金额（元）" AS productAmount,p."开发服务包金额（元）" AS serviceAmount
-  FROM 工作台项目 w LEFT JOIN 当前项目 p ON p.项目记录ID=w.项目ID`;
+  ,p.合同状态 AS contractStatus,p."产品金额（元）" AS productAmount,p."开发服务包金额（元）" AS serviceAmount,
+  coalesce(l.revision,0) AS workloadRevision
+  FROM 工作台项目 w LEFT JOIN 当前项目 p ON p.项目记录ID=w.项目ID
+  LEFT JOIN workspace_workloads l ON l.project_id=w.项目ID`;
 const serviceTypes = {
   payments: {select:paymentSelect,idColumn:'id'},
   ops: {select:serviceSelect,idColumn:'id'},
@@ -62,12 +64,19 @@ function readWorkspace(db) {
     ' ORDER BY (w.原表行号 IS NOT NULL), w.维护时间 DESC, w.原表行号, w.项目ID').all();
   addProjectDetails(db,projects);
   applyWorkhourTotals(db,projects);
+  // Project tabs fetch these records separately. Include their revisions in the workspace snapshot.
+  const workhourRevisions=new Map(db.prepare(`SELECT project_id,sum(changes) AS revision FROM (
+    SELECT project_id,count(*) AS changes FROM workspace_workhours GROUP BY project_id
+    UNION ALL SELECT project_id,sum(revision) FROM workspace_workhour_notes GROUP BY project_id
+    UNION ALL SELECT project_id,count(*) FROM workspace_deleted_records WHERE kind='workhours' GROUP BY project_id
+    ) GROUP BY project_id`).all().map(row=>[row.project_id,row.revision]));
+  for (const project of projects) project.workhoursRevision=workhourRevisions.get(project.id) || 0;
   const ops = db.prepare(serviceSelect + ' ORDER BY sourceRow,id').all().map(serviceOwners);
   const removedPayments=db.prepare("SELECT snapshot FROM workspace_deleted_records WHERE kind='payments'").all().map(r=>JSON.parse(r.snapshot));
   const payments = attachPaymentTotals(projects,db.prepare(paymentSelect+' ORDER BY position,id').all(),undefined,removedPayments);
   const milestones = db.prepare(serviceTypes.milestones.select +
     ' ORDER BY (SELECT position FROM milestones WHERE version=? AND record_id=阶段记录ID)'
-  ).all(current.version).map(stageOwners);
+  ).all(current.version).map(stageDetails);
   const members = db.prepare('SELECT record_id AS id,name,roles AS role FROM members WHERE version=? ORDER BY position').all(current.version);
   const activities = db.prepare(activitySelect +
     " WHERE project_id IN (SELECT 项目ID FROM 工作台项目) AND id NOT IN (SELECT record_id FROM workspace_deleted_records WHERE kind='activities') ORDER BY created_at DESC, rowid DESC").all();
@@ -581,11 +590,11 @@ async function handleWorkspace(req,res,database,actor,minutes,legacy) {
       });
       return send(result.status,result.data);
     }
-    const action = /^\/api\/workspace\/minutes\/(authorize|poll|cancel|sync|disconnect)$/.exec(route);
+    const action = /^\/api\/workspace\/minutes\/(authorize|poll|cancel|sync|disconnect|delete)$/.exec(route);
     if (action) {
       if (req.method !== 'POST') throw new HttpError(405,'操作方式不正确');
       const body = await readBody(req,actor.origin);
-      const operation = action[1] === 'authorize' ? 'begin' : action[1];
+      const operation = ({authorize:'begin',delete:'remove'})[action[1]] || action[1];
       return send(200,await minutes[operation](actor,body));
     }
     if (route !== '/api/workspace/projects' && route !== '/api/workspace/activities' && route !== '/api/workspace/payments' && route!=='/api/workspace/ops' && !editMatch) {

@@ -186,15 +186,12 @@ function validateMilestoneEntry(d,old){
   if(planningChanged){
     if(!d.planStart||!d.planDate)throw new Error('阶段必须填写有效的计划开始和完成日期。');
     if(d.planDate<d.planStart)throw new Error('计划完成不能早于计划开始。');
-    const project=projectById(d.projectId);if(!project)throw new Error('请选择有效的所属项目。');
-    if(valid(project.startDate)&&d.planStart<project.startDate)throw new Error('阶段计划开始不能早于项目开始日期。');
-    if(valid(project.planEnd)&&d.planDate>project.planEnd)throw new Error('阶段计划完成不能晚于项目计划完成日期。');
+    if(!projectById(d.projectId))throw new Error('请选择有效的所属项目。');
   }
   if(changed('status')&&d.status&&!MILESTONE_STATUS.includes(d.status))throw new Error('阶段状态无效。');
   if(planningChanged||changed('status')){
     if(d.status==='已完成'&&!d.actualDate)throw new Error('已完成阶段必须填写实际完成日期。');
     if(d.actualDate>todayStr())throw new Error('实际完成不能晚于今天。');
-    if(d.actualDate&&d.planStart&&d.actualDate<d.planStart)throw new Error('实际完成不能早于计划开始。');
   }
 }
 async function doSync(){

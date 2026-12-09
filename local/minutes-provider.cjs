@@ -157,8 +157,8 @@ function carryArtifacts(row,stored) {
 }
 async function readIncremental(call,{cursor,from,to,loadRecords}) {
   const read=retryRead(call),{rows,next}=await readPage(read,{cursor,from,to});
-  const {existing,pending}=loadRecords(rows.map(row=>row.id));
-  const records=rows.map(row=>carryArtifacts(row,existing.get(row.id)));
+  const {existing,pending,excluded}=loadRecords(rows.map(row=>row.id));
+  const records=rows.filter(row=>!excluded?.has(row.id)).map(row=>carryArtifacts(row,existing.get(row.id)));
   const retries=pending.map(row=>carryArtifacts({...row},row));
   await fillPending(read,[...records,...retries],{keepPendingOnInvalid:true});
   return {complete:true,records:[...records,...retries],next};
@@ -259,7 +259,8 @@ function createMinutesProvider({projectRoot=path.join(__dirname,'..'),dws=create
   async function verifiedCall({member,identity,credentialRef}) {
     const dir=address(member,credentialRef), session=await saved(dir);
     if (!session) throw expired();
-    if (identity?.corpId!==member.corpId || identity?.userId!==member.userId) throw mismatch();
+    const userId=session.corpId===member.corpId?member.userId:session.dwsId;
+    if (identity?.corpId!==session.corpId || identity.userId!==userId) throw mismatch();
     const call=pinned(dir,session),actual=await verifyAccount(call,session,member,resolveDirectory);
     if (identity.unionId && actual.unionId && identity.unionId!==actual.unionId) throw mismatch();
     return call;

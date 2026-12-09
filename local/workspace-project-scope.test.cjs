@@ -31,6 +31,34 @@ function denied(response,operation) {
   assert.ok([403,404].includes(response.status),operation+' 应拒绝，得到 '+response.status);
 }
 
+test('共同负责人读取同一份项目资料、清单和工时进度',async t=>{
+  const {db,version,pm,other,call,add,patch}=fixture(t);
+  db.prepare('INSERT INTO project_members VALUES(?,?,?,?,?)').run(version,'a',other.memberId,'项目经理',1);
+  const visible=async actor=>(await call(actor)).data.projects.find(p=>p.id==='a');
+  const original=await visible(other);
+  assert.equal(original.revision,0);
+  const saved=await patch(pm,'projects','a',original.revision,{note:'交付资料已补录',details:{actualEnd:'2026-06-23'}});
+  assert.equal(saved.status,200);
+  const shared=await visible(other);
+  assert.equal(shared.actualEnd,'2026-06-23');
+  assert.equal(shared.note,'交付资料已补录');
+  assert.equal((await patch(other,'projects','a',original.revision,{note:'过期草稿'})).status,409);
+  assert.equal((await patch(other,'projects','a',shared.revision,{details:{priority:'高'}})).status,200);
+  const updated=await visible(pm);
+  assert.equal(updated.actualEnd,'2026-06-23');
+  assert.equal(updated.priority,'高');
+
+  const workload=await call(pm,'PUT','/projects/a/workload',{version,revision:0,items:[{name:'验收清单',days:1}]});
+  assert.equal(workload.status,200);
+  assert.equal((await visible(other)).workloadRevision,workload.data.revision);
+  assert.equal((await call(other,'GET','/projects/a/workload')).data.items[0].name,'验收清单');
+  const time=await add(other,'workhours',{projectId:'a',memberId:other.memberId,date:'2026-06-23',hours:2,workType:'交付实施',content:'联合验收'});
+  assert.equal(time.status,201);
+  assert.equal((await visible(pm)).workhoursRevision,1);
+  assert.equal((await call(pm,'GET','/workhours?project=a')).data.rows[0].content,'联合验收');
+  denied(await call(pm,'GET','/projects/b/plan'),'访问另一位经理单独负责的项目');
+});
+
 test('工作台按销帮帮来源排除项目和子记录，保留普通项目与独立运维及源表',async t=>{
   const {db,version,owner,pm,call,patch,add}=fixture(t);
   project(db,version,'crm-u',2,'销帮帮_同一客户');

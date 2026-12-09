@@ -29,9 +29,37 @@ test('contract history and known-overdue installments remain different measures'
   assert.equal(conflict.project.reportedCollected,8000);
   assert.equal(conflict.project.contractBalance,null);
   assert.equal(conflict.project.overdue,7000);
+  const historicalWithoutInstallments=totals(8000,[{received:3000}]);
+  assert.equal(historicalWithoutInstallments.project.collected,null);
+  const unknownOriginal=totals(0,[{imported:1,received:0,originalReceived:null},{received:3000}]);
+  assert.equal(unknownOriginal.project.collected,null);
+  const unknownInstallment=totals(0,[{received:null},{received:3000}]);
+  assert.equal(unknownInstallment.project.contractBalance,null);
   const dates=totals(null,[{received:0,dueDate:'2026-11-25'},{received:0,dueDate:'2026-11-26'},
     {received:0,dueDate:null},{received:0,due:0}]);
   assert.deepEqual(dates.payments.map(r=>r.overdue),[0,0,null,0]);
+});
+
+test('分期逐笔实收收齐整个合同可确定余额，历史原始分期缺项不再阻断',()=>{
+  const rows=[{due:18900,received:18900,originalReceived:18900},
+    {due:11340,received:11340,originalReceived:null},{due:7560,received:7560,originalReceived:null}];
+  function totals(last={},historic=18900,deleted=[]) {
+    const project={id:'p',contract:37800,collected:historic};
+    const payments=rows.map((row,index)=>({projectId:'p',imported:1,...row,...(index===2 && last)}));
+    attachPaymentTotals([project],payments,'2026-12-08',deleted);
+    return project;
+  }
+  const settled=totals();
+  assert.equal(settled.reportedCollected,18900);
+  assert.equal(settled.collected,37800);
+  assert.equal(settled.contractBalance,0);
+  assert.equal(settled.collectionBasis,'分期实收');
+  assert.equal(settled.paymentNeedsReview,false);
+  for(const project of [totals({received:7500}),totals({due:null}),totals({received:null}),
+    totals({sourceChanged:1}),totals({},40000),totals({},18900,[{projectId:'p',imported:1,originalReceived:null}])]) {
+    assert.equal(project.collectionBasis,'待核实');
+    assert.equal(project.contractBalance,null);
+  }
 });
 
 test('authorized payment create and edit survive reload without altering imported evidence',async t=>{
@@ -81,5 +109,18 @@ test('authorized payment create and edit survive reload without altering importe
   assert.equal((await call('/payments','POST',{...add,requestId:randomUUID(),projectId:'other'})).status,403);
   assert.deepEqual((await call('','GET',undefined,outsider)).data.payments,[]);
   assert.equal((await call('/payments/'+id,'PATCH',{version,revision:2,due:'5'},{...pm,verifyView:()=>false})).status,409);
-  assert.deepEqual(db.prepare("SELECT operation FROM workspace_developer_actions WHERE entity_type='payment' ORDER BY id").all().map(r=>r.operation),['update','create','update']);
+
+  const first=await call('/payments','POST',{
+    version,requestId:randomUUID(),projectId:'other',stage:'首付款',due:'10000',received:'3000.25'
+  },outsider);
+  assert.equal(first.status,201);
+  const firstPaymentView=(await call('','GET',undefined,outsider)).data;
+  const firstPaymentProject=firstPaymentView.projects.find(p=>p.id==='other');
+  assert.equal(firstPaymentProject.reportedCollected,0);
+  assert.equal(firstPaymentProject.collected,3000.25);
+  assert.equal(firstPaymentProject.contractBalance,32999.75);
+  assert.equal(firstPaymentProject.collectionBasis,'分期实收');
+  assert.equal(firstPaymentView.payments.length,1);
+  assert.equal(firstPaymentView.payments[0].id,first.data.payment.id);
+  assert.deepEqual(db.prepare("SELECT operation FROM workspace_developer_actions WHERE entity_type='payment' ORDER BY id").all().map(r=>r.operation),['update','create','update','create']);
 });

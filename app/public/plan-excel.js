@@ -14,8 +14,9 @@
   const STAGES = Object.freeze([
     ['id', '阶段ID', 'id'], ['name', '阶段名称', 'text'], ['planStart', '计划开始', 'date'],
     ['planDate', '计划完成', 'date'], ['ownerName', '负责人', 'text'], ['status', '状态', 'status'],
-    ['actualDate', '实际完成', 'date'], ['deliverable', '交付物', 'text']
+    ['actualDate', '实际完成', 'date'], ['deliverable', '交付物', 'text'], ['launchDate', '上线日期', 'date']
   ]);
+  const OPTIONAL_STAGE_COLUMNS = ['阶段ID', '上线日期'];
   const STATUSES = ['未开始', '进行中', '已完成', '延期'];
 
   class PlanExcelError extends Error {
@@ -146,7 +147,10 @@
     for (const [index, cells] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
       for (const col of cells.keys()) if (!knownColumns.has(col)) fail('MISSING_HEADER', '这一列有数据但没有表头。', sheetName, index + 1, XLSX.utils.encode_col(col));
       const value = {};
-      for (const spec of specs) value[spec[0]] = parseValue(cells.get(headers.get(spec[1])), spec, !!workbook.Workbook?.WBProps?.date1904, sheetName, index + 1);
+      for (const spec of specs) {
+        const parsed = parseValue(cells.get(headers.get(spec[1])), spec, !!workbook.Workbook?.WBProps?.date1904, sheetName, index + 1);
+        if (spec[0] !== 'launchDate' || parsed) value[spec[0]] = parsed;
+      }
       if (!value.name) fail('REQUIRED_VALUE', '名称不能为空。', sheetName, index + 1, specs.find(spec => spec[0] === 'name')[1]);
       const from = value.startDate || value.planStart, to = value.planEnd || value.planDate;
       if (from && to && from > to) fail('DATE_ORDER', '计划完成日期不能早于开始日期。', sheetName, index + 1, '计划完成');
@@ -177,7 +181,7 @@
     const projects = readTable(workbook, '项目信息', PROJECT, []);
     if (!projects.length) fail('REQUIRED_VALUE', '请先填写项目名称；空白模板不能直接导入。', '项目信息', 2, '项目名称');
     if (projects.length > 1) fail('MULTIPLE_PROJECTS', '一次只能导入一个项目，请只保留一行项目信息。', '项目信息', projects[1].row, '项目名称');
-    const stages = readTable(workbook, '阶段计划', STAGES, ['阶段ID']);
+    const stages = readTable(workbook, '阶段计划', STAGES, OPTIONAL_STAGE_COLUMNS);
     if (stages.length > LIMITS.stages) fail('TOO_MANY_STAGES', '一个项目最多导入 100 个阶段。', '阶段计划', stages[LIMITS.stages].row, '阶段名称');
     validateStageIds(stages);
     return { project: projects[0].value, stages: stages.map(stage => stage.value) };
@@ -207,7 +211,7 @@
       inspectCells(workbook);
       const rows = readTable(workbook, '项目信息', PROJECT, []);
       if (!rows.length) fail('REQUIRED_VALUE', '请填写项目名称后再导出。', '项目信息', 2, '项目名称');
-      validateStageIds(readTable(workbook, '阶段计划', STAGES, ['阶段ID']));
+      validateStageIds(readTable(workbook, '阶段计划', STAGES, OPTIONAL_STAGE_COLUMNS));
     }
     const result = new Uint8Array(XLSX.write(workbook, { type: 'array', bookType: 'xlsx', compression: true, bookSST: false }));
     if (result.length > LIMITS.fileBytes) fail('FILE_TOO_LARGE', '导出的项目计划超过 5 MiB，请减少超长说明。');

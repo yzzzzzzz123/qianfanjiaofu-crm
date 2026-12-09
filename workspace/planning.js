@@ -1,6 +1,6 @@
 import {workspaceFetch} from './auth.js';
 import {appUrl} from './app-url.js';
-import {ganttScale,resolveStageDates,stageTimelineOrder} from './stage-dates.js';
+import {ganttScale,isLaunchStage,registeredLaunchDate,resolveStageDates,stageTimelineOrder} from './stage-dates.js';
 import {bindGanttCursor} from './gantt-controls.js';
 import {bindPeoplePickers,peoplePicker} from './people-picker.js';
 import {field,openForm} from './records.js';
@@ -10,6 +10,10 @@ let editor;
 function activeEditor() {
   if (editor && !editor.host.isConnected) editor=null;
   return editor;
+}
+export function hasPlanningDraft() {
+  const current=activeEditor();
+  return Boolean(current && (current.editing() || current.saving()));
 }
 export function confirmPlanningLeave() {
   const current=activeEditor();
@@ -40,6 +44,14 @@ async function excel(isPlan) {
 }
 const stages=[['name','阶段名称'],['planStart','计划开始','date'],['planDate','计划完成','date'],['ownerIds','负责人','member'],
   ['status','阶段状态','status'],['actualDate','实际完成','date'],['deliverable','交付物','textarea']];
+const launchDateField=['launchDate','上线日期','date'];
+function showStageDateFields(container,name) {
+  const launch=isLaunchStage(name);
+  for (const wrapper of container.querySelectorAll('[data-stage-date]')) {
+    wrapper.hidden=(wrapper.dataset.stageDate==='launch')!==launch;
+    wrapper.querySelector('input').disabled=wrapper.hidden;
+  }
+}
 const workload=[['module','模块'],['name','工作项'],['description','工作内容与交付物','textarea'],['days','预计人天','number'],
   ['role','投入角色','role'],['note','备注与范围边界','textarea']];
 const projects=[['name','项目名称'],['client','客户名称'],['startDate','总体开始','date'],['planEnd','总体完成','date'],['note','项目说明','textarea']];
@@ -88,7 +100,7 @@ async function api(ctx,url,method='GET',body) {
   if (!resp.ok) {const err=await resp.json().catch(()=>({}));throw Object.assign(new Error(err.error?.message || err.message || err.error || '请求未完成'),{status:resp.status});}
   return resp;
 }
-const segmentType={range:'计划区间',milestone:'计划节点',actual:'实际完成'};
+const segmentType={range:'计划区间',milestone:'计划节点',actual:'实际完成',launch:'上线日期'};
 const yearHint={explicit:'',row:'年份取自同阶段',project:'年份取自同项目'};
 function dateSpan(segment) {
   return segment.start===segment.end?segment.start:segment.start+' 至 '+segment.end;
@@ -180,7 +192,7 @@ export async function mountPlanning(ctx,project,section,host,{readOnly=false,dat
     return draft.removedIds.length>0 || JSON.stringify(draft[key])!==JSON.stringify(saved[key]) ||
       isPlan && projects.some(([k])=>(draft.project[k]??'')!==(saved.project[k]??''));
   }
-  if (!closed) editor={host,dirty,saving:()=>saving,message:msg};
+  if (!closed) editor={host,dirty,editing:()=>editing,saving:()=>saving,message:msg};
   function setSaving(value) {
     saving=value;host.setAttribute('aria-busy',String(value));
     for (const el of host.querySelectorAll('input,select,textarea,button')) el.disabled=value;
@@ -191,10 +203,15 @@ export async function mountPlanning(ctx,project,section,host,{readOnly=false,dat
   }
   function fileData(state){
     return isPlan?{project:{...state.project,estDays:state.project.estimatedDays,desc:state.project.note},
-      stages:state.stages.map(s=>({...s,ownerName:ownerNames(s)}))}:{items:state.items};
+      stages:state.stages.map(s=>{
+        const row={...s,ownerName:ownerNames(s)};
+        if (isLaunchStage(row.name)) return {...row,launchDate:row.launchDate ?? registeredLaunchDate(row),planStart:'',planDate:'',actualDate:''};
+        delete row.launchDate;
+        return row;
+      })}:{items:state.items};
   }
-  function control(spec,obj,row) {
-    const [k,label,type]=spec, value=obj[k]??'', attrs=' name="'+k+'" data-field="'+k+'" data-row="'+row+'" aria-label="'+label+'"';
+  function control(spec,obj,row,disabled=false) {
+    const [k,label,type]=spec, value=obj[k]??'', attrs=' name="'+k+'" data-field="'+k+'" data-row="'+row+'" aria-label="'+label+'"'+(disabled?' disabled':'');
     if(type==='member') {
       const selected=ownerIds(obj),people=members.filter(m=>m.active!==false || selected.includes(m.id))
         .map(m=>({...m,role:m.active===false?'原关联':m.role}));
@@ -206,6 +223,14 @@ export async function mountPlanning(ctx,project,section,host,{readOnly=false,dat
     if (opts) return '<select'+attrs+'>'+opts.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select>';
     if (type==='textarea') return '<textarea rows="2"'+attrs+'>'+esc(value)+'</textarea>';
     return '<input type="'+(type||'text')+'"'+(type==='number'?' step="0.0001" min="0"':'')+attrs+' value="'+esc(value)+'">';
+  }
+  function stageDateControl(spec,values,index) {
+    const [key,label]=spec;
+    const isLaunch=key==='launchDate', hidden=isLaunch!==isLaunchStage(values.name);
+    const attrs=' data-stage-date="'+(isLaunch?'launch':'period')+'"'+(hidden?' hidden':'');
+    const input=control(spec,values,index,hidden);
+    return index==='dialog'?field(label,input,false,isLaunch).replace('<label','<label'+attrs):
+      '<div'+attrs+'>'+(isLaunch?'<label>'+label+input+'</label>':input)+'</div>';
   }
   // Show original evidence even while the user is editing the registered dates.
   function sourceEvidence(rows) {
@@ -228,8 +253,20 @@ export async function mountPlanning(ctx,project,section,host,{readOnly=false,dat
   function table(rows,edit=false,stageActions=false) {
     if (!rows.length) return '<p class="plan-empty">暂无'+(isPlan?'阶段':'工作项')+'</p>';
     const evidence=isPlan && edit?sourceEvidence(rows):null;
-    const resolved=stageActions?resolveStageDates(rows).items:null;
+    const resolved=isPlan && !edit?resolveStageDates(rows).items:null;
     function cell(field,row,index) {
+      if (isPlan && field[2]==='date') {
+        const key=field[0];
+        if (edit) {
+          const launch={...row,launchDate:row.launchDate ?? registeredLaunchDate(row)};
+          return stageDateControl(field,row,index)+(key==='planDate'?stageDateControl(launchDateField,launch,index):'');
+        }
+        if (isLaunchStage(row.name)) {
+          if (key!=='planDate') return '';
+          const segment=resolved[index].segments[0];
+          return esc(segment?.end || '—')+(segment?.source==='raw'?' <small class="plan-source-tag">原文</small>':'');
+        }
+      }
       if(edit) return control(field,row,index);
       const value=field[2]==='member'?ownerNames(row):row[field[0]];
       if(!value && resolved && field[2]==='date') {
@@ -241,24 +278,32 @@ export async function mountPlanning(ctx,project,section,host,{readOnly=false,dat
       }
       return esc(value==='' || value==null?'—':value);
     }
-    const order=resolved?stageTimelineOrder(resolved):rows.map((_,index)=>index);
-    return '<div class="plan-scroll"><table><thead><tr>'+fields.map(f=>'<th>'+f[1]+'</th>').join('')+
-      (edit || stageActions?'<th>操作</th>':'')+'</tr></thead><tbody>'+order.map(i=>'<tr>'+fields.map(f=>'<td>'+cell(f,rows[i],i)+'</td>').join('')+
+    const order=stageActions?stageTimelineOrder(resolved):rows.map((_,index)=>index);
+    const launchOnly=isPlan && !edit && rows.every(row=>isLaunchStage(row.name));
+    const mixedDates=isPlan && (edit || rows.some(row=>isLaunchStage(row.name)));
+    const visibleFields=launchOnly?fields.filter(f=>f[2]!=='date' || f[0]==='planDate'):fields;
+    return '<div class="plan-scroll"><table><thead><tr>'+visibleFields.map(f=>'<th>'+
+      (mixedDates && f[0]==='planDate'?(launchOnly?'上线日期':'计划完成 / 上线日期'):f[1])+'</th>').join('')+
+      (edit || stageActions?'<th>操作</th>':'')+'</tr></thead><tbody>'+order.map(i=>'<tr>'+visibleFields.map(f=>'<td>'+cell(f,rows[i],i)+'</td>').join('')+
         (edit?'<td>'+(!isPlan || !rows[i].id || ctx.session?.user?.role==='owner'?'<button type="button" data-remove="'+i+'">移除</button>':'')+'</td>':
           stageActions?'<td><button type="button" data-edit-stage="'+i+'" aria-label="编辑阶段 '+esc(rows[i].name)+'">编辑</button></td>':'')+'</tr>'+
         (evidence?sourceHelp(evidence[i],i):'')).join('')+'</tbody></table></div>';
   }
   function openStage(row) {
-    const values=row || {status:'未开始'};
+    const source=row && isLaunchStage(row.name)?resolveStageDates(saved.stages).items.find(item=>item.id===row.id)?.segments[0]:null;
+    const values={status:'未开始',...row,launchDate:source?.end ?? registeredLaunchDate(row)};
     const stageFields=stages.map(spec=>{
-      const [key,label,type]=spec,input=control(spec,values,'dialog');
+      const [key,label,type]=spec;
+      if(type==='date') return stageDateControl(spec,values,'dialog')+(key==='planDate'?stageDateControl(launchDateField,values,'dialog'):'');
+      const input=control(spec,values,'dialog');
       if(type==='member') return input;
       return field(label,key==='name'?input.replace('<input','<input required'):input,key==='name',['name','deliverable'].includes(key));
     }).join('');
-    openForm(ctx,{title:row?'编辑阶段':'添加阶段 / 里程碑',fields:stageFields,submit:async values=>{
+    const form=openForm(ctx,{title:row?'编辑阶段':'添加阶段 / 里程碑',fields:stageFields,submit:async values=>{
       const patch=row?{id:row.id,...values}:values;
       return (await api(ctx,url,'PUT',{version:ctx.data.version,revision:saved.revision,stages:[patch]})).json();
     }});
+    form?.elements.name.addEventListener('input',event=>showStageDateFields(form,event.target.value));
   }
   function draw(){
     const state=editing?draft:saved;
@@ -311,6 +356,7 @@ export async function mountPlanning(ctx,project,section,host,{readOnly=false,dat
       if (id && (!original || seen.has(id))) throw new Error('阶段编号重复或与当前项目不符');
       if (!id && next.some(r=>r.name===src.name)) throw new Error('发现同名新增阶段，请核对阶段编号');
       const item={...src,id,ownerIds:ids,ownerId:ids[0] || null,status:src.status||'未开始'};
+      if (isLaunchStage(item.name)) item.launchDate=src.launchDate ?? registeredLaunchDate(src);
       if (original) {Object.assign(original,item);seen.add(id);} else next.push(item);
     }
     if (next.length>100) throw new Error('现有阶段与导入行合计超过 100 项');
@@ -329,6 +375,11 @@ export async function mountPlanning(ctx,project,section,host,{readOnly=false,dat
     if (editing && input.dataset.field) {
       const row=input.dataset.row==='project'?draft.project:draft[key][Number(input.dataset.row)];
       row[input.dataset.field]=input.type==='number'?(input.value===''?null:Number(input.value)):input.value;
+      if (isPlan && input.dataset.field==='name' && input.dataset.row!=='project') {
+        const stageRow=input.closest('tr');
+        showStageDateFields(stageRow,row.name);
+        if (isLaunchStage(row.name)) stageRow.querySelector('[name=launchDate]').value=row.launchDate ?? registeredLaunchDate(row);
+      }
     }
   });
   host.addEventListener('change',async e=>{

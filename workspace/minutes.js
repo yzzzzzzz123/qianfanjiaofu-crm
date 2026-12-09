@@ -50,12 +50,14 @@ function showRecord(row,ctx,trigger) {
 function connectionPanel(data,ctx) {
   const esc=ctx.escapeHtml, member=data.member;
   if (member.role === 'owner') return '';
-  if (!data.pending && data.sources.some(source=>source.ownerId===member.id && source.status==='connected')) return '';
+  if (!data.pending && data.sources.some(source=>source.ownerId===member.id && source.status==='connected')) {
+    return '<div class="minute-auth-actions"><button type="button" class="rec-btn" data-act="authorize">连接其他组织</button></div>';
+  }
   const actions=data.pending?'<div class="minute-auth-actions"><button type="button" class="rec-btn rec-primary" data-act="copy">复制授权链接</button>'+
     '<button type="button" class="minute-text-btn" data-act="cancel" aria-label="取消本次钉钉授权">取消</button></div>':
     '<button type="button" class="rec-btn rec-primary" data-act="authorize">连接钉钉账号</button>';
   return '<section class="rec-panel minute-connections" aria-label="个人听记账号"><div class="minute-panel-head"><div>'+
-    '<h2>'+esc(member.name)+'的听记账号</h2><p>'+ (data.pending?'请把授权链接转发给账号本人，在钉钉确认后自动核验。':
+    '<h2>'+esc(member.name)+'的听记账号</h2><p>'+ (data.pending?'请把授权链接转发给账号本人，由本人在钉钉选择要连接的组织并确认。':
       '连接本人的钉钉账号后可在这里查看已收录的听记。')+'</p></div>'+
     actions+'</div></section>';
 }
@@ -78,7 +80,7 @@ function recordsPanel(data,ctx) {
 
 function listHtml(records,page,ctx) {
   const esc=ctx.escapeHtml,total=records.length;
-  const pages=Math.max(1,Math.ceil(total/pageSize)),position=Math.min(page,pages);
+  const pages=Math.max(1,Math.ceil(total/pageSize)),position=page;
   const limit=position*pageSize;
   const list=total?'<table class="rec-table minute-table"><thead><tr><th scope="col">听记与发生日期</th><th scope="col">项目关联</th><th scope="col">内容状态</th><th scope="col">操作</th></tr></thead><tbody>'+
     records.slice(limit-pageSize,limit).map((row,i)=>{
@@ -89,7 +91,8 @@ function listHtml(records,page,ctx) {
       return '<tr class="minute-record"><td class="minute-record-main"><button type="button" class="rec-edit-row minute-title" '+details+'>'+esc(row.title || '未命名听记')+'</button>'+
         '<small class="rec-secondary">'+meta+'</small></td><td>'+ (row.linked?badge('已关联','green'):badge('待关联','gray'))+'</td>'+
         '<td>'+(pending?badge('待补齐','amber'):hasContent?badge('已收录','green'):badge('暂无纪要','gray'))+'</td>'+
-        '<td class="minute-row-actions"><button type="button" class="rec-edit-row" '+details+'>查看详情</button></td></tr>';
+        '<td class="minute-row-actions"><button type="button" class="rec-edit-row" '+details+'>查看详情</button>'+
+        (row.deleteVersion?' <button type="button" class="rec-edit-row" data-act="delete" data-id="'+(limit-pageSize+i)+'">删除</button>':'')+'</td></tr>';
     }).join('')+'</tbody></table>':
     '<div class="rec-empty">'+ctx.icon('microphone',24)+'<strong>没有符合条件的听记</strong></div>';
   return list+'<div class="rec-paging"><span>共 '+total+' 条听记</span>'+
@@ -144,6 +147,7 @@ export function renderMinutes(ctx) {
       button.querySelector('strong').textContent=groups[button.dataset.id].length;
     }
     shown=groups[view];
+    page=Math.min(page,Math.max(1,Math.ceil(shown.length/pageSize)));
     content.querySelector('.minute-results').innerHTML=listHtml(shown,page,ctx);
   }
   function applyFilters(form) {
@@ -281,7 +285,11 @@ export function renderMinutes(ctx) {
       return;
     }
     let body={};
-    if (action==='cancel') {
+    if (action==='delete') {
+      const row=shown[Number(button.dataset.id)];
+      if (!row?.deleteVersion || !window.confirm('从 CRM 删除「'+(row.title || '未命名听记')+'」？后续同步会跳过这条听记。')) return;
+      body={sourceId:row.sourceId,recordId:row.id,recordVersion:row.deleteVersion,confirmed:true};
+    } else if (action==='cancel') {
       if (!data.pending) return;
       body={flowId:data.pending.flowId};
     } else if (action!=='authorize') return;
@@ -291,7 +299,8 @@ export function renderMinutes(ctx) {
     try {
       await request(apiPath+'/'+action,body);
       if (!root.isConnected) return;
-      if (action==='cancel') status('已取消授权请求。');
+      if (action==='delete') status('听记已删除。');
+      else if (action==='cancel') status('已取消授权请求。');
       else status('');
     } catch(err) {
       if (root.isConnected) status(err.message,true);

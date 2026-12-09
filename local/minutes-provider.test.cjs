@@ -36,6 +36,22 @@ test('当前 DWS 身份和企业通讯录编号必须双向对应',async()=>{
   await assert.rejects(verify({...status,authenticated:false},self),{status:401});
   await assert.rejects(verify({...status,user_id:'somebody'},self),{status:403});
 });
+test('其他组织使用各自的授权账号，须通过交付企业通讯录核验本人',async()=>{
+  const expected={...member,unionId:'member-union'};
+  const external={...session,corpId:'dingEXTERNAL',dwsId:'external-account',organization:'其他组织'};
+  const own={corpId:external.corpId,userId:external.dwsId,orgUserMobile:'15100000022',stateCode:'86'};
+  const call=async args=>args[0]==='auth'?{...status,corp_id:external.corpId,user_id:external.dwsId}:
+    {result:[{orgEmployeeModel:own}]};
+  const actual=await verifyAccount(call,external,expected,async (anchor,evidence)=>{
+    assert.equal(anchor,expected);
+    assert.equal(evidence,own);
+    return {userId:expected.userId,unionId:expected.unionId};
+  });
+  assert.deepEqual(actual,{corpId:external.corpId,userId:external.dwsId,unionId:expected.unionId,
+    name:session.name,organization:external.organization});
+  await assert.rejects(verifyAccount(call,external,expected),{status:403});
+  await assert.rejects(verifyAccount(call,external,expected,async()=>({userId:'other',unionId:'other'})),{status:403});
+});
 test('钉钉同一会话按本人 DWS 编号补全企业员工编号，拒绝冲突和同名他人',async()=>{
   const missing={orgEmployeeModel:{...self.orgEmployeeModel,orgUserId:undefined,orgUserMobile:'15100000022',stateCode:'86'}};
   const expected={...member,unionId:'union_a'};
@@ -111,18 +127,20 @@ test('增量读取使用原范围和游标，复用已收录内容且保留待�
   const batch=await readIncremental(async args=>{
     if (args[1]==='list') {
       assert.deepEqual(args,['minutes','list','mine','--limit','20','--start',from,'--end',to,'--cursor',cursor]);
-      return {result:{itemList:[{uuid:'known',title:'新标题'},{uuid:'new'}],hasMore:true,nextToken:'third'}};
+      return {result:{itemList:[{uuid:'known',title:'新标题'},{uuid:'new'},{uuid:'deleted'}],hasMore:true,nextToken:'third'}};
     }
     assert.equal(args[2],'--id');
     if (args[3]==='old') return {keywords:data.keywords};
     assert.equal(args[3],'new');
     return {complete:false};
   },{cursor,from,to,loadRecords:ids=>{
-    assert.deepEqual(ids,['known','new']);
+    assert.deepEqual(ids,['known','new','deleted']);
     return {existing:new Map([['known',{summary:'已有纪要',keywords:'',todos:'',pendingArtifacts:[]}]]),
-      pending:[{id:'old',title:'历史听记',summary:'保留摘要',keywords:'',todos:'',pendingArtifacts:['keywords']}]};
+      pending:[{id:'old',title:'历史听记',summary:'保留摘要',keywords:'',todos:'',pendingArtifacts:['keywords']}],
+      excluded:new Set(['deleted'])};
   }});
   assert.equal(batch.next,'third');
+  assert.equal(batch.records.length,3);
   assert.equal(batch.records[0].title,'新标题');
   assert.equal(batch.records[0].summary,'已有纪要');
   assert.equal(batch.records[1].summary,null);

@@ -34,6 +34,11 @@ test('个人听记须本人核对当前资料并选唯一授权项目，重复�
   const commId=result[0].data.communicationId;
   assert.equal(result[1].data.communicationId,commId);
   assert.equal((await minutes(a))[0].communicationId,commId);
+  assert.equal((await minutes(a))[0].deleteVersion,undefined);
+  const remove=(account,row,changes={})=>call(account,'POST','/minutes/delete',{
+    sourceId:row.sourceId,recordId:row.id,recordVersion:row.deleteVersion,confirmed:true,...changes});
+  assert.equal((await remove(a,record,{recordVersion:body.recordVersion})).status,409);
+  assert.equal((await remove(admin,record,{recordVersion:body.recordVersion})).status,409);
   assert.ok(!(await minutes(b))[0].linked);
   const audit=db.prepare('SELECT confirmed_by,operated_by FROM workspace_project_minute_links').get();
   assert.equal(audit.confirmed_by,a.subject);assert.equal(audit.operated_by,'operator');
@@ -59,4 +64,7 @@ test('个人听记须本人核对当前资料并选唯一授权项目，重复�
   assert.equal(close.status,200);
   assert.equal((await link(b,{sourceId:bRecord.sourceId,recordVersion:bRecord.recordVersion})).status,409);
   assert.equal((await call(b,'GET','/archive/a')).data.comms[0].id,commId);
+  assert.equal((await remove({...admin,minutesMembers:[]},bRecord)).status,404);
+  assert.equal((await remove(admin,bRecord)).status,200);
+  assert.deepEqual((await minutes(admin)).map(row=>row.sourceId),[record.sourceId]);
 });

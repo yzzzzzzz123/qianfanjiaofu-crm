@@ -57,3 +57,14 @@ test('结构化登记优先，并区分实际完成、单侧起点和无资料�
   assert.deepEqual(items[1].segments.map(s=>[s.start,s.end]),[['2026-03-01','2026-03-01']]);
   assert(items[1].issues.length && items[2].issues.length);assert.deepEqual(items[2].segments,[]);
 });
+test('独立上线阶段只画一个日期点，试运行区间保留原有起止',()=>{
+  const {items}=resolveStageDates([
+    input('上线','',{planStart:'2025-02-01',planDate:'2025-02-05',actualDate:'2025-02-06'}),
+    input('上线','上线：2025年3月1日'),
+    input('上线','试运行：2025年3月1日-3月4日'),
+    input('试运行-上线','',{planStart:'2025-03-01',planDate:'2025-03-04'})]);
+  assert.deepEqual(items[0].segments.map(s=>[s.kind,s.start,s.end]),[['launch','2025-02-06','2025-02-06']]);
+  assert.deepEqual(items[1].segments.map(s=>[s.kind,s.end,s.source]),[['launch','2025-03-01','raw']]);
+  assert.deepEqual(items[2].segments,[]);
+  assert.deepEqual(items[3].segments.map(s=>[s.kind,s.start,s.end]),[['range','2025-03-01','2025-03-04']]);
+});

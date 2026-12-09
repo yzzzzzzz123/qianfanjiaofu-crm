@@ -42,9 +42,13 @@ function publicFlow(row) {
   if (!row?.url || row.expires_at <= timestamp()) return null;
   return {flowId:row.flow_id,url:row.url,code:row.user_code || '',expiresAt:row.expires_at,status:'pending'};
 }
+function matchesMinutesIdentity(identity,member) {
+  if (!member || !identifier(identity?.corpId) || !identifier(identity?.userId)) return false;
+  if (identity.corpId!==member.corpId) return identifier(member.unionId) && identity.unionId===member.unionId;
+  return identity.userId===member.userId && (!identity.unionId || !member.unionId || identity.unionId===member.unionId);
+}
 function verifyIdentity(identity,member) {
-  if (!identity || identity.corpId !== member.corpId || identity.userId !== member.userId ||
-      (identity.unionId && member.unionId && identity.unionId !== member.unionId)) {
+  if (!matchesMinutesIdentity(identity,member)) {
     throw fail(403,'钉钉授权账号与当前业务成员不一致，请使用该成员本人的账号授权');
   }
 }
@@ -66,12 +70,20 @@ function validatedRecords(batch) {
 
 function saveRecords(db,sourceId,records,checkedAt) {
   const save=db.prepare(`INSERT INTO minutes_records(source_id,external_id,title,date,summary,keywords,todos,url,pending_artifacts,artifact_checked_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source_id,external_id) DO UPDATE SET title=excluded.title,date=excluded.date,
+    SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM workspace_record_deletions
+      WHERE kind='minutes' AND record_id=json_array(?,?) AND source_scope='')
+    ON CONFLICT(source_id,external_id) DO UPDATE SET title=excluded.title,date=excluded.date,
     summary=CASE WHEN 'summary' IN(SELECT value FROM json_each(excluded.pending_artifacts)) THEN minutes_records.summary ELSE excluded.summary END,
     keywords=CASE WHEN 'keywords' IN(SELECT value FROM json_each(excluded.pending_artifacts)) THEN minutes_records.keywords ELSE excluded.keywords END,
     todos=CASE WHEN 'todos' IN(SELECT value FROM json_each(excluded.pending_artifacts)) THEN minutes_records.todos ELSE excluded.todos END,
     url=excluded.url,pending_artifacts=excluded.pending_artifacts,artifact_checked_at=excluded.artifact_checked_at`);
-  for (const row of records.values()) save.run(sourceId,...row,checkedAt);
+  let count=0,pendingCount=0;
+  for (const row of records.values()) {
+    if (!save.run(sourceId,...row,checkedAt,sourceId,row[0]).changes) continue;
+    count++;
+    if (row.at(-1)!=='[]') pendingCount++;
+  }
+  return {count,pendingCount};
 }
 
 function storedArtifacts(db,sourceId,ids,retryOlder) {
@@ -82,7 +94,10 @@ function storedArtifacts(db,sourceId,ids,retryOlder) {
   const pending=retryOlder?db.prepare(`SELECT ${columns} FROM minutes_records WHERE source_id=? AND pending_artifacts<>'[]'
     AND external_id NOT IN (SELECT value FROM json_each(?)) ORDER BY artifact_checked_at,external_id LIMIT 10`).all(sourceId,selected):[];
   for (const row of [...rows,...pending]) row.pendingArtifacts=JSON.parse(row.pendingArtifacts);
-  return {existing:new Map(rows.map(row=>[row.id,row])),pending};
+  const excluded=new Set(db.prepare(`SELECT candidate.value AS id FROM json_each(?) candidate
+    WHERE EXISTS(SELECT 1 FROM workspace_record_deletions WHERE kind='minutes'
+      AND record_id=json_array(?,candidate.value) AND source_scope='')`).all(selected,sourceId).map(row=>row.id));
+  return {existing:new Map(rows.map(row=>[row.id,row])),pending,excluded};
 }
 
 function createWorkspaceMinutes({database,withDb,provider,now=Date.now}) {
@@ -127,8 +142,7 @@ function createWorkspaceMinutes({database,withDb,provider,now=Date.now}) {
     writeDb(db=>db.prepare('DELETE FROM minutes_retired_credentials WHERE owner_subject=? AND credential_ref=?')
       .run(member.subject,flowId));
   }
-  function read(actor,{owner=''}={},visibleCommunications) {
-    const member=memberOf(actor);
+  function visibleMembers(actor,member) {
     const me={id:member.subject,name:member.name,role:member.role};
     const people=new Map([[member.subject,me]]);
     if (member.role === 'owner') for (const m of actor.minutesMembers || []) {
@@ -136,6 +150,11 @@ function createWorkspaceMinutes({database,withDb,provider,now=Date.now}) {
         people.set(m.subject,{id:m.subject,name:m.name,role:m.role || 'pm'});
       }
     }
+    return people;
+  }
+  function read(actor,{owner=''}={},visibleCommunications) {
+    const member=memberOf(actor);
+    const people=visibleMembers(actor,member);
     if (owner && !people.has(owner)) throw fail(403,'仅能查看授权业务成员的听记');
     const visible=JSON.stringify([...people.keys()]);
     const filtered=owner ? JSON.stringify([owner]) : visible;
@@ -154,10 +173,45 @@ function createWorkspaceMinutes({database,withDb,provider,now=Date.now}) {
         record.linked=Boolean(record.linkedId);
         if(record.linkedId && canOpen?.has(record.linkedId)) record.communicationId=record.linkedId;
         delete record.linkedId;
-        if(record.ownerId===member.subject && !record.linked) record.recordVersion=minuteVersion(record);
+        if (!record.linked) {
+          record.deleteVersion=minuteVersion(record);
+          if (record.ownerId===member.subject) record.recordVersion=record.deleteVersion;
+        }
       }
-      return {member:me,members:[...people.values()],sources,records,
+      return {member:people.get(member.subject),members:[...people.values()],sources,records,
         pending:member.role === 'pm' ? publicFlow(flowFor(db,member.subject)) : null};
+    });
+  }
+  function remove(actor,body) {
+    const member=memberOf(actor);
+    const {confirmed,...target}=body || {};
+    exactInput(target,['sourceId','recordId','recordVersion']);
+    const {sourceId,recordId,recordVersion}=target;
+    if (confirmed!==true || sourceId.length>200 || recordId.length>200 || !/^[a-f0-9]{64}$/.test(recordVersion)) {
+      throw fail(400,'请核对这条听记后确认删除');
+    }
+    const people=visibleMembers(actor,member);
+    return writeDb(db=>{
+      checkView(actor,db);
+      const source=db.prepare('SELECT owner_subject FROM minutes_sources WHERE id=?').get(sourceId);
+      if (!source || !people.has(source.owner_subject)) throw fail(404,'当前业务账号中找不到这条听记');
+      const prior=db.prepare(`SELECT snapshot FROM workspace_record_deletions
+        WHERE kind='minutes' AND record_id=json_array(?,?) AND source_scope=''`).get(sourceId,recordId);
+      const row=prior?JSON.parse(prior.snapshot):db.prepare('SELECT * FROM minutes_records WHERE source_id=? AND external_id=?')
+        .get(sourceId,recordId);
+      if (!row) throw fail(404,'当前业务账号中找不到这条听记');
+      if (!prior && db.prepare('SELECT 1 FROM workspace_project_minute_links WHERE source_id=? AND external_id=?').get(sourceId,recordId)) {
+        throw fail(409,'此听记已关联项目沟通，请保留来源记录');
+      }
+      if (minuteVersion(row)!==recordVersion) throw fail(409,'听记内容已更新，请重新核对后再删除');
+      if (!prior) {
+        db.prepare(`INSERT INTO workspace_record_deletions(kind,record_id,source_scope,import_version,revision,
+          operator_subject,acting_subject,snapshot) VALUES('minutes',json_array(?,?),'',
+            coalesce((SELECT version FROM current_import WHERE singleton=1),''),0,?,?,?)`)
+          .run(sourceId,recordId,actor.developerSubject || member.subject,member.subject,JSON.stringify(row));
+        db.prepare('DELETE FROM minutes_records WHERE source_id=? AND external_id=?').run(sourceId,recordId);
+      }
+      return {sourceId,recordId,deleted:true};
     });
   }
   function begin(actor,body={}) {
@@ -231,6 +285,9 @@ function createWorkspaceMinutes({database,withDb,provider,now=Date.now}) {
           const {identity,credentialRef}=verified;
           const old=db.prepare('SELECT * FROM minutes_sources WHERE corp_id=? AND user_id=?').get(identity.corpId,identity.userId);
           if (old && old.owner_subject!==member.subject) throw fail(409,'这个钉钉听记账号已绑定其他业务成员');
+          const connected=db.prepare('SELECT 1 FROM minutes_sources WHERE owner_subject=? AND corp_id=? AND credential_ref IS NOT NULL')
+            .get(member.subject,identity.corpId);
+          if (connected) throw fail(400,'该组织已连接，请在钉钉授权页选择另一个组织','MINUTES_ORG_CONNECTED');
           const id=old?.id || randomUUID();
           db.prepare(`INSERT INTO minutes_sources(id,owner_subject,corp_id,user_id,union_id,account_name,organization,credential_ref,flow_id)
             VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET union_id=excluded.union_id,account_name=excluded.account_name,
@@ -296,10 +353,9 @@ function createWorkspaceMinutes({database,withDb,provider,now=Date.now}) {
           WHERE id=? AND owner_subject=? AND revision=? AND credential_ref=?`)
           .run(timestamp(),source.id,member.subject,source.revision,source.credential_ref);
         if (!changed.changes) throw fail(409,'此听记账号已更新或断开，请刷新');
-        saveRecords(db,source.id,records,timestamp());
-        logAction(db,actor,'sync',source.id,records.size);
-        const pendingCount=[...records.values()].filter(row=>row.at(-1)!=='[]').length;
-        return {count:records.size,sourceId:source.id,...(pendingCount>0 && {pendingCount})};
+        const {count,pendingCount}=saveRecords(db,source.id,records,timestamp());
+        logAction(db,actor,'sync',source.id,count);
+        return {count,sourceId:source.id,...(pendingCount>0 && {pendingCount})};
       });
     });
   }
@@ -352,17 +408,17 @@ function createWorkspaceMinutes({database,withDb,provider,now=Date.now}) {
         return writeDb(db=>{
           const finished=now(),at=new Date(finished).toISOString();
           advanceSource(db,batch.next?null:at);
-          saveRecords(db,source.id,records,at);
+          const {count}=saveRecords(db,source.id,records,at);
           if (batch.next) {
             db.prepare(`UPDATE minutes_sync_progress SET cursor=?,visited_cursors=?,scanned_count=scanned_count+?,failure_count=0,next_run_at=''
-              WHERE source_id=?`).run(batch.next,JSON.stringify(history),records.size,source.id);
-            return {status:'continuing',count:records.size};
+              WHERE source_id=?`).run(batch.next,JSON.stringify(history),count,source.id);
+            return {status:'continuing',count};
           }
           db.prepare(`UPDATE minutes_sync_progress SET synced_until=window_end,window_start=NULL,window_end=NULL,cursor='',
             visited_cursors='[]',scanned_count=0,failure_count=0,next_run_at=? WHERE source_id=?`)
             .run(nextMinutesRun(finished),source.id);
-          logAction(db,actor,'sync',source.id,(state.scanned_count || 0)+records.size);
-          return {status:'complete',count:records.size};
+          logAction(db,actor,'sync',source.id,(state.scanned_count || 0)+count);
+          return {status:'complete',count};
         });
       } catch (error) {
         if (['VIEW_CHANGED','MINUTES_SOURCE_CHANGED'].includes(error.code)) throw error;
@@ -401,7 +457,7 @@ function createWorkspaceMinutes({database,withDb,provider,now=Date.now}) {
       return {status:'disconnected',sourceId:body.sourceId};
     });
   }
-  return {read,begin,poll,cancel,sync,disconnect,dueSources,syncIncremental};
+  return {read,remove,begin,poll,cancel,sync,disconnect,dueSources,syncIncremental};
 }
 
-module.exports={createWorkspaceMinutes,memberOf,verifyIdentity};
+module.exports={createWorkspaceMinutes,memberOf,verifyIdentity,matchesMinutesIdentity};

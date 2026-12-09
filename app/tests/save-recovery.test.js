@@ -15,12 +15,12 @@ function frontend(request){
  const document={getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},querySelector(){return null;},querySelectorAll(){return[];},createElement:node,addEventListener(){}};
  const ctx={document,fetch:request,console,URL:TestURL,Blob,navigator:{userAgent:'test'},localStorage:{removeItem(){}},queueMicrotask(){},setTimeout(){return 0;},clearTimeout(){},window:{},confirm:()=>true};
  vm.createContext(ctx);
- for(const name of ['daily-workload.js','workload.js','workload-charts.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../public',name),'utf8'),ctx);
+ for(const name of ['daily-workload.js','workload.js','workload-charts.js','project-plan.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../public',name),'utf8'),ctx);
  const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');vm.runInContext(source.slice(0,source.indexOf('/* ---------------- Global events')),ctx);
  vm.runInContext(`render=()=>{};globalThis.H={
   async load(token,user){authToken=token;currentUser=user;READ_ONLY_UI=false;return refreshFromAPI();},
   state:()=>state,blocked:()=>syncBlocked,rejected:()=>rejectedSyncDraft,notice:()=>saveNotice,doSync,
-  validateMilestoneEntry,closeModal,finishModalClose,downloadDraft,
+  validateMilestoneEntry,validateProjectPlan,closeModal,finishModalClose,downloadDraft,
   form(action,id,pid){let form;const original=openModal;openModal=spec=>form=spec;try{handleAction(action,id,pid);}finally{openModal=original;}return form;}
  };`,ctx);
  ctx.H.downloaded=async()=>JSON.parse(await downloaded.text());
@@ -97,15 +97,19 @@ test('独立里程碑先验证全部日期和状态规则，纠正后可在原�
   [milestone({planStart:'2026-02-30'}),/有效/],
   [milestone({planStart:'2026-10-16'}),/不能早于计划开始/],
   [milestone({actualDate:'2999-01-01'}),/不能晚于今天/],
-  [milestone({actualDate:'2026-09-30'}),/不能早于计划开始/],
-  [milestone({planStart:'2026-09-30'}),/早于项目开始/],
-  [milestone({planDate:'2026-11-11'}),/晚于项目计划/],
   [milestone({status:'不存在'}),/状态无效/],
   [milestone({planStart:''}),/必须填写/]
  ];
  for(const [data,message] of invalid){await assert.rejects(form.onSubmit(data),message);assert.equal(h.state().milestones.length,0);assert.equal(h.blocked(),false);assert.equal(calls.length,initialCalls);}
- assert.equal(await form.onSubmit(milestone({status:'已完成',actualDate:'2026-10-11'})),true);
- const rows=await read('EXAMPLE_REF_091');assert.equal(rows.length,1);assert.equal(rows[0].fields['实际完成'],'2026-10-11');assert.equal(rows[0].fields['状态'],'已完成');
+ const early=milestone({status:'已完成',planStart:'2026-09-29',planDate:'2026-11-11',actualDate:'2026-09-28'});
+ const project=h.state().projects.find(row=>row.id===early.projectId);
+ assert.doesNotThrow(()=>h.validateProjectPlan(project,[{...early,id:'early-stage'}],project));
+ const sameDay={...early,name:'立项',planStart:'2026-09-30',planDate:'2026-09-30',actualDate:'2026-09-30'};
+ assert.doesNotThrow(()=>h.validateProjectPlan(project,[{...sameDay,id:'single-day-stage'}],project));
+ assert.doesNotThrow(()=>h.validateMilestoneEntry(sameDay));
+ assert.equal(await form.onSubmit(early),true);
+ const rows=await read('EXAMPLE_REF_091');assert.equal(rows.length,1);assert.equal(rows[0].fields['实际完成'],early.actualDate);assert.equal(rows[0].fields['状态'],'已完成');
+ assert.equal(rows[0].fields['计划开始'],early.planStart);assert.equal(rows[0].fields['计划完成'],early.planDate);
 });
 
 test('独立里程碑允许仅改历史备注，不因原有缺失日期阻断；修改状态或日期仍校验',async t=>{

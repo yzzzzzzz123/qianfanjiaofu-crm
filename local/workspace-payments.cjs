@@ -40,9 +40,12 @@ function attachPaymentTotals(projects,rows,today=chinaDay.format(new Date()),del
     const originalSum=original.reduce((sum,r)=>sum+(r.originalReceived==null?0:cents(r.originalReceived)),0);
     const agrees=historic!=null && original.length>0 && original.every(r=>r.originalReceived!=null)
       && originalSum===cents(historic);
+    const zeroHistoryWithoutInstallments=historic===0 && original.length===0;
     const changed=removed.some(r=>r.originalReceived!==0) || items.some(r=>r.imported ? r.received!==r.originalReceived : r.received!=null && r.received!==0);
     const conflict=items.some(r=>r.sourceChanged);
-    if (!conflict && complete && (historic==null || agrees || cents(historic)===collected)) {
+    const paidInFull=p.contract>0 && collected===cents(p.contract) && removed.length===0 &&
+      items.every(r=>r.balance===0) && (historic==null || (historic>=0 && cents(historic)<=collected));
+    if (!conflict && complete && (historic==null || zeroHistoryWithoutInstallments || agrees || cents(historic)===collected || paidInFull)) {
       p.collected=collected/100;
       p.collectionBasis='分期实收';
     } else if (!conflict && !changed && historic!=null && (!complete || collected===cents(historic)) && collected<=cents(historic)) {

@@ -5,7 +5,7 @@ const path=require('node:path');
 const {createWorkspaceAuth}=require('./workspace-auth.cjs');
 const {getRows}=require('./workspace-admin.cjs');
 const {withDb}=require('./workspace-db.cjs');
-const {createWorkspaceMinutes}=require('./workspace-minutes.cjs');
+const {createWorkspaceMinutes,matchesMinutesIdentity}=require('./workspace-minutes.cjs');
 const {createMinutesProvider}=require('./minutes-provider.cjs');
 
 function runOnServer(root) {
@@ -14,10 +14,7 @@ function runOnServer(root) {
 }
 
 function eligible(member,source) {
-  const identity=member?.minutesMember;
-  return member?.subject===source.subject && identity?.corpId===source.corpId &&
-    (!identity.userId || identity.userId===source.userId) &&
-    (!identity.unionId || !source.unionId || identity.unionId===source.unionId);
+  return member?.subject===source.subject && matchesMinutesIdentity(source,member.minutesMember);
 }
 
 async function syncDueSources(minutes,readMembers,{onFailure=()=>{}}={}) {
@@ -26,7 +23,7 @@ async function syncDueSources(minutes,readMembers,{onFailure=()=>{}}={}) {
   for (const source of minutes.dueSources()) {
     const member=members.get(source.subject);
     if (!eligible(member,source)) continue;
-    const actor={...member,minutesMember:{...member.minutesMember,userId:source.userId},
+    const actor={...member,
       developerSubject:'delivery-crm-minutes-scheduler',developerName:'服务器定时同步',
       verifyView:db=>readMembers(db).some(current=>eligible(current,source) && current.accessVersion===member.accessVersion)};
     try {

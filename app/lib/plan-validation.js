@@ -7,7 +7,7 @@ function validDate(value){
  const timestamp=Date.parse(value+'T00:00:00Z');
  return Number.isFinite(timestamp)&&new Date(timestamp).toISOString().slice(0,10)===value;
 }
-function validatePlan({type,fields,patch,create,project,normalizeDate,choice}){
+function validatePlan({type,fields,patch,create,normalizeDate,choice}){
  const stage=type==='milestone',startKey=stage?'计划开始':'开始日期',endKey='计划完成',actualKey='实际完成';
  const keys=[startKey,endKey,actualKey],changed=key=>Object.hasOwn(patch,key);
  const planningChanged=create||changed(startKey)||changed(endKey)||changed(actualKey)||(stage&&changed('所属项目'));
@@ -27,7 +27,7 @@ function validatePlan({type,fields,patch,create,project,normalizeDate,choice}){
   if(actual){
    const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});
    if(actual>today)invalid('实际完成不能晚于今天');
-   if(start&&actual<start)invalid('实际完成不能早于'+startKey);
+   if(!stage&&start&&actual<start)invalid('实际完成不能早于开始日期');
   }
  }
  if(stage){
@@ -35,11 +35,6 @@ function validatePlan({type,fields,patch,create,project,normalizeDate,choice}){
   const status=choice(fields['状态']);
   if((create||changed('状态'))&&status&&!['未开始','进行中','已完成','延期'].includes(status))invalid('阶段状态无效');
   if((planningChanged||changed('状态'))&&status==='已完成'&&!actual)invalid('已完成阶段必须填写实际完成日期');
-  if(planningChanged&&project){
-   const parentStart=normalizeDate(project['开始日期']),parentEnd=normalizeDate(project['计划完成']);
-   if(validDate(parentStart)&&start<parentStart)invalid('阶段计划开始不能早于项目开始日期');
-   if(validDate(parentEnd)&&end>parentEnd)invalid('阶段计划完成不能晚于项目计划完成日期');
-  }
  }
 }
 module.exports={validatePlan,validDate};

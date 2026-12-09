@@ -226,7 +226,7 @@ function stageNodes(schedule) {
     const stage=schedule.stages[index];
     for(const segment of item.segments) {
       const actual=segment.kind==='actual';
-      const startOnly=!actual && segment.source==='registered' && stage.planStart && !stage.dueOn && !stage.planDate;
+      const startOnly=segment.kind==='milestone' && segment.source==='registered' && stage.planStart && !stage.dueOn && !stage.planDate;
       nodes.push({date:segment.end,actual,label:segment.label,stageId:item.id,status:item.status,startOnly});
     }
   });
@@ -242,8 +242,9 @@ function ganttMarks(project,schedule,at,first,last,escape) {
       const start=plan.kind==='range'?plan.start:'';
       const startOnly=plan.source==='registered' && stage?.planStart && !stage.planDate && !stage.dueOn;
       const title=startOnly?'计划开始节点':'计划完成节点';
-      const info=[project.name+' · '+plan.label,title,'计划开始：'+(start || (startOnly?plan.start:'尚未登记')),
-        '计划完成：'+(startOnly?'尚未登记':plan.end),'实际完成：'+(actual || '尚未登记'),'状态：'+(item.status || '待核实')].join('\n');
+      const dates=plan.kind==='launch'?['上线日期：'+plan.end]:[title,'计划开始：'+(start || (startOnly?plan.start:'尚未登记')),
+        '计划完成：'+(startOnly?'尚未登记':plan.end),'实际完成：'+(actual || '尚未登记')];
+      const info=[project.name+' · '+plan.label,...dates,'状态：'+(item.status || '待核实')].join('\n');
       if(!days.has(plan.end))days.set(plan.end,[]);
       days.get(plan.end).push({label:plan.label,status:item.status,info});
     }

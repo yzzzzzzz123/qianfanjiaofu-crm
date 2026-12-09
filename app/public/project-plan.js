@@ -25,11 +25,8 @@ function validateProjectPlan(project,stages,oldProject,oldStages=[]){
    for(const key of ['planStart','planDate','actualDate'])if(s[key]&&!planDateValid(s[key]))throw new Error(label+'日期无效。');
    if(!MILESTONE_STATUS.includes(s.status))throw new Error(label+'请选择有效状态。');
    if(s.planStart&&s.planDate&&s.planStart>s.planDate)throw new Error(label+'计划完成不能早于计划开始。');
-   if(s.actualDate&&(s.actualDate>todayStr()||s.planStart&&s.actualDate<s.planStart))throw new Error(label+'实际完成不能晚于今天或早于计划开始。');
+   if(s.actualDate&&s.actualDate>todayStr())throw new Error(label+'实际完成不能晚于今天。');
    if(s.status==='已完成'&&!s.actualDate)throw new Error(label+'已完成的阶段需要填写实际完成日期。');
-  }
-  if(datesChanged||dateChanged){
-   if(project.startDate&&s.planStart&&s.planStart<project.startDate||project.planEnd&&s.planDate&&s.planDate>project.planEnd)throw new Error(label+'阶段日期超出项目总体计划，请一并调整。');
   }
  });
  return true;

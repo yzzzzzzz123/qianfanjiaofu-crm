@@ -13,10 +13,10 @@ test('新建项目一次验证总体及阶段，允许并行阶段且保留零�
  assert.equal(validateProjectPlan(p,rows),true);assert.throws(()=>validateProjectPlan({...p,startDate:''},rows),/项目开始/);
  assert.throws(()=>validateProjectPlan(p,[{...stage(),planStart:''}]),/计划开始/);
 });
-test('日期真实有效、项目范围和完成状态均在写入前校验',()=>{
+test('日期真实有效、阶段起止顺序和完成状态均在写入前校验',()=>{
  assert.throws(()=>validateProjectPlan({...project(),startDate:'2026-02-30'},[]),/日期无效/);
  assert.throws(()=>validateProjectPlan(project(),[{...stage(),planDate:'2026-09-30'}]),/早于/);
- assert.throws(()=>validateProjectPlan(project(),[{...stage(),planDate:'2026-12-01'}]),/超出/);
+ assert.equal(validateProjectPlan(project(),[{...stage(),planStart:'2026-09-30',planDate:'2026-12-01'}]),true);
  assert.throws(()=>validateProjectPlan(project(),[{...stage(),status:'已完成'}]),/实际完成/);
  assert.throws(()=>validateProjectPlan(project(),[{...stage(),status:'已完成',actualDate:'2026-10-18'}]),/晚于今天/);
  assert.equal(validateProjectPlan(project(),[{...stage(),status:'已完成',actualDate:'2026-10-17'}]),true);
@@ -54,8 +54,8 @@ test('导出保留阶段编号，未保存草稿也可同编号往返',()=>{
  assert.equal(result.stages[0].id,'s1');assert.equal(result.stages[1].id,'temporary');
  const draft={...stage(),id:'temporary',_version:undefined};const merged=mergeImportedPlan({project:project(),stages:[{...draft,ownerName:'经理'}]},project(),[draft],true,members);assert.equal(merged.updated,1);assert.equal(merged.added,0);assert.equal(result.stages[0].ownerName,'经理');
 });
-test('项目日期缩短时校验所有既有阶段边界',()=>{
- assert.throws(()=>validateProjectPlan({...project(),planEnd:'2026-10-10'},[stage()],project(),[stage()]),/超出/);
+test('总体计划和已登记阶段可以分开调整',()=>{
+ assert.equal(validateProjectPlan({...project(),planEnd:'2026-10-10'},[stage()],project(),[stage()]),true);
 });
 test('只修改计划时，项目编辑器保留停用或目录外的原有人员选项',()=>{
  const p={...project(),id:'p',pmId:'inactive-pm',salesIds:['inactive-sales'],developerIds:['linked-dev']};let modal;

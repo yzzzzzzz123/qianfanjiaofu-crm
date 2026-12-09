@@ -13,6 +13,12 @@ function registeredDate(value) {
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
   return m?isoDate(+m[1],+m[2],+m[3]):'';
 }
+export const isLaunchStage=name=>typeof name==='string' && name.trim()==='上线';
+
+export function registeredLaunchDate(stage) {
+  return [stage?.launchDate,stage?.actualDate,stage?.planDate ?? stage?.dueOn,stage?.planStart]
+    .map(registeredDate).find(Boolean) || '';
+}
 function sourceParts(text) {
   // A parenthesised actual date belongs to a different series than the planned range.
   const parts=text.replace(/[（(]([^()（）]*实际[^()（）]*)[)）]/g,'\n$1\n').split(/[\n;；。,，]+/);
@@ -91,14 +97,31 @@ function prepare(stage) {
   const planStart=registeredDate(stage.planStart ?? stage.startOn),planEnd=registeredDate(stage.planDate ?? stage.dueOn);
   const actual=registeredDate(stage.actualDate);
   for (const date of [planStart,planEnd,actual]) if(date) years.add(Number(date.slice(0,4)));
-  return {id:stage.id || '',projectId:stage.projectId || '',name,sourceText,status:stage.status || '',parts,years,planStart,planEnd,actual};
+  const launchDate=isLaunchStage(name)?registeredLaunchDate(stage):'';
+  if(launchDate) years.add(Number(launchDate.slice(0,4)));
+  return {id:stage.id || '',projectId:stage.projectId || '',name,sourceText,status:stage.status || '',parts,years,planStart,planEnd,actual,launchDate};
 }
 function resolveOne(item,projectYear) {
-  const {id,name,sourceText,status,parts,years,planStart,planEnd,actual}=item;
+  const {id,name,sourceText,status,parts,years,planStart,planEnd,actual,launchDate}=item;
   const issues=new Set(),rawIssues=new Set();
   const raw=parts.flatMap(part=>parsePart(part,item,onlyYear(years),projectYear,rawIssues));
   const segments=[];
   const registered=(start,end,kind)=>({start,end,kind,label:name,source:'registered',yearSource:'explicit'});
+  if(isLaunchStage(name)) {
+    if(launchDate) segments.push(registered(launchDate,launchDate,'launch'));
+    else {
+      const points=raw.filter(segment=>segment.start===segment.end);
+      const actualPoints=points.filter(segment=>segment.kind==='actual');
+      const candidates=actualPoints.length?actualPoints:points;
+      if(candidates.length && new Set(candidates.map(segment=>segment.end)).size===1) {
+        segments.push({...candidates[0],kind:'launch',label:name});
+      } else {
+        rawIssues.forEach(issue=>issues.add(issue));
+        if(!issues.size) issues.add('上线日期待确认');
+      }
+    }
+    return {id,name,sourceText,status,segments,issues:[...issues]};
+  }
   if(planStart || planEnd) {
     if(planStart && planEnd && planEnd<planStart) issues.add('登记的阶段计划起止日期逆序');
     else segments.push(registered(planStart || planEnd,planEnd || planStart,planStart && planEnd?'range':'milestone'));

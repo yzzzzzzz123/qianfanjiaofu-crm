@@ -6,7 +6,7 @@ import { renderOverview } from './overview.js';
 import {workhourNavigation} from './workhours.js';
 import { renderArchive,renderSettings } from './management.js';
 import { renderRecords, openProjectForm, openActivityForm } from './records.js';
-import {confirmPlanningLeave,releasePlanningGuard} from './planning.js';
+import {confirmPlanningLeave,hasPlanningDraft,releasePlanningGuard} from './planning.js';
 import { ensureSession, isProjectOnlyPerson, isProjectPeoplePage, logout, publicOwnerNames, switchView, watchDeveloperView, workspaceFetch } from './auth.js';
 import { startPresence } from './presence.js';
 
@@ -27,6 +27,7 @@ const searchDialog = document.getElementById('search-dialog');
 const searchInput = document.getElementById('search-input');
 const media = matchMedia('(max-width:820px)');
 let currentData, session, toastTimer, requestSequence = 0, renderedHref='', approvedHashUrl='';
+let lastWorkspaceBody, workspaceLoads=0;
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
 
@@ -149,15 +150,32 @@ function render() {
   else renderRecords(context());
   return true;
 }
-async function reload({draw=true}={}) {
+function canRefreshProjects() {
+  return currentData && !globalThis.__deliveryOfflineURL && !frame.hidden && !document.hidden && readRoute().page==='projects' &&
+    !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select,[contenteditable=true]') && !hasPlanningDraft();
+}
+function refreshProjects() {
+  if (!workspaceLoads && canRefreshProjects()) void reload({background:true}).catch(()=>{});
+}
+async function reload({draw=true,background=false}={}) {
   const sequence = ++requestSequence;
-  const response = await workspaceFetch(session,'api/workspace',{cache:'no-store',credentials:'same-origin'});
-  if (response.status === 401) { currentData=null;releasePlanningGuard();location.reload();return; }
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || '未能读取交付台账');
-  if (sequence !== requestSequence) return;
-  currentData = data;
-  if (draw) return render();
+  const href=location.href;
+  workspaceLoads++;
+  try {
+    const response=await workspaceFetch(session,'api/workspace',{cache:'no-store',credentials:'same-origin',
+      ...(background && {signal:AbortSignal.timeout(8000)})});
+    const body=await response.text();
+    if (sequence!==requestSequence || (background && (location.href!==href || !canRefreshProjects()))) return;
+    if (response.status===401) { currentData=null;releasePlanningGuard();location.reload();return; }
+    if (background && response.ok && body===lastWorkspaceBody) return;
+    const data=JSON.parse(body);
+    if (!response.ok) throw new Error(data.error || '未能读取交付台账');
+    currentData=data;
+    lastWorkspaceBody=body;
+    if (draw) return render();
+  } finally {
+    workspaceLoads--;
+  }
 }
 function searchResults() {
   const query = searchInput.value.trim().toLowerCase();
@@ -213,23 +231,27 @@ function projectContext(hash) {
 }
 window.addEventListener('hashchange',()=>{
   const tabs=root.querySelector('.project-section-tabs');
+  const listFilter=root.querySelector('.project-index-list')?.dataset.filters;
   // A project URL without a tab shows the default panel, including on history traversal.
   const nextTab=tabs && renderedHref && projectContext(new URL(renderedHref).hash)===projectContext(location.hash);
   const tabTop=nextTab && tabs.getBoundingClientRect().top;
-  const indexTop=nextTab && root.querySelector('.project-index-list').scrollTop;
   const focusTab=nextTab && tabs.contains(document.activeElement);
   if(render()===false)return;
   navState();
-  if(!nextTab){window.scrollTo(0,0);return;}
+  if(!nextTab){
+    if (listFilter===undefined || root.querySelector('.project-index-list')?.dataset.filters!==listFilter) window.scrollTo(0,0);
+    refreshProjects();
+    return;
+  }
 
   const currentTabs=root.querySelector('.project-section-tabs');
   const panel=root.querySelector('.project-section-body');
   // Reserve the visible part of the panel while shorter or asynchronous content loads.
   const panelOffset=panel.getBoundingClientRect().top-currentTabs.getBoundingClientRect().top;
   panel.style.minHeight=Math.max(0,window.innerHeight-tabTop-panelOffset)+'px';
-  root.querySelector('.project-index-list').scrollTop=indexTop;
   if(focusTab) currentTabs.querySelector('[aria-current]').focus({preventScroll:true});
   window.scrollBy({top:currentTabs.getBoundingClientRect().top-tabTop,behavior:'instant'});
+  refreshProjects();
 });
 document.getElementById('navigation').addEventListener('click',e=>{if(e.target.closest('a'))navState();});
 document.getElementById('refresh').addEventListener('click',async()=>{
@@ -286,6 +308,11 @@ async function start() {
     }
     startPresence(session,()=>readRoute().page);
     await reload();
+    if (!globalThis.__deliveryOfflineURL) {
+      document.addEventListener('visibilitychange',refreshProjects);
+      window.addEventListener('focus',refreshProjects);
+      window.setInterval(refreshProjects,15000);
+    }
   } catch(error) {
     const target=frame.hidden?authRoot:root;
     target.hidden=false;

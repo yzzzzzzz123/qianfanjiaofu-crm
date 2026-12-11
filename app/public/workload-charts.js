@@ -113,17 +113,16 @@
     const team = model.scope === 'team', weekdays = ['日', '一', '二', '三', '四', '五', '六'];
     // Keep the aggregation model chronological; the matrix presents recent days first.
     const dates = [...model.dates].reverse();
-    const headers = dates.map((date, index) => {
+    const headers = dates.map(date => {
       const day = new Date(date + 'T00:00:00Z').getUTCDay();
       const picked = date === selectedDate;
-      const showDate = index === 0 || day === 1 || date.endsWith('-01') || picked;
-      return `<th scope="col" class="wc-date-heading${date === today ? ' wc-today' : ''}${picked ? ' wc-date-picked' : ''}" aria-label="${esc(date)} 星期${weekdays[day]}">${showDate ? `<span class="wc-date-label">${shortDate(date)}</span>` : ''}</th>`;
+      return `<th scope="col" class="wc-date-heading${date === today ? ' wc-today' : ''}${picked ? ' wc-date-picked' : ''}" aria-label="${esc(date)} 星期${weekdays[day]}"><span class="wc-date-axis"><span class="wc-date-label">${shortDate(date)}</span></span></th>`;
     }).join('');
     const rows = model.rows.map(row => `<tr><th class="wc-name" scope="row"><span title="${esc(row.name)}">${esc(row.name)}</span></th>${[...row.cells].reverse().map(cell => {
       const projects = cell.projects.slice(0, 6).map(project => `${project.name}：${number(project.hours)}h`).join('\n');
       const tip = `${row.name} · ${team ? '负责项目团队' : '本人'}\n${cell.date}\n${cell.hasEntries ? `${number(cell.hours)} 小时 / ${number(cell.days)} 人天\n${cell.projectCount} 个项目${team ? ` · ${cell.personCount} 人` : ''}\n${projects}${cell.projects.length > 6 ? '\n其余项目请点击查看' : ''}` : '未填报，不代表空闲'}\n点击查看当天项目与工作内容`;
       const selected = cell.date === selectedDate && row.id === selectedManagerId;
-      return `<td><button type="button" class="wc-day-cell wc-level-${colorLevel(cell, [2, 4, 6, 8])}${selected ? ' wc-day-selected' : ''}" data-heat-date="${esc(cell.date)}" data-heat-manager="${esc(row.id)}" data-heat-scope="${esc(model.scope)}" data-chart-tooltip="${esc(tip)}" aria-label="${esc(tip)}" aria-pressed="${selected}"></button></td>`;
+      return `<td><button type="button" class="wc-day-cell wc-level-${colorLevel(cell, [2, 4, 6, 8])}${selected ? ' wc-day-selected' : ''}" data-heat-date="${esc(cell.date)}" data-heat-manager="${esc(row.id)}" data-heat-scope="${esc(model.scope)}" data-chart-tooltip="${esc(tip)}" aria-label="${esc(tip)}" aria-pressed="${selected}"><span class="wc-day-value" aria-hidden="true">${cell.hasEntries ? number(cell.hours)+' h' : '—'}</span></button></td>`;
     }).join('')}<td class="wc-total"><strong>${row.hasEntries ? number(row.hours)+'<span>h</span>' : '—'}</strong></td></tr>`).join('');
     return `${legend(['≤2 小时', '>2～4 小时', '>4～6 小时', '>6～8 小时', '>8 小时'], 'wc-manager-legend')}<div class="wc-table-scroll wc-manager-scroll" tabindex="0" role="region" aria-label="项目经理每日工作量，最新日期在左，可横向滚动"><table class="wc-table wc-day-table" style="--wc-day-count:${dates.length}"><caption class="sr-only">${team ? '项目经理负责团队' : '项目经理本人'}每日工时，单位小时，最新日期在左，点击日期方格查看项目明细</caption><thead><tr><th class="wc-name" scope="col">项目经理</th>${headers}<th class="wc-total" scope="col">区间合计</th></tr></thead><tbody>${rows}</tbody></table></div><p class="wc-note">每行一位项目经理，每格一天，最新日期在左。${team ? '按负责项目汇总经理与开发投入' : '按经理本人实际投入汇总'}，一天多个项目合并计算。悬停查看工时和项目，点击查看当天明细；未填报不代表空闲。${model.truncated ? ' 当前仅显示最近 62 天。' : ''}</p>`;
   }

@@ -14,6 +14,8 @@ const assets = new Map([
   ['shell.js', 'text/javascript'], ['overview.js', 'text/javascript'], ['records.js', 'text/javascript'], ['minutes.js', 'text/javascript'],
   ['icons.js', 'text/javascript'], ['app-url.js', 'text/javascript'], ['brand.png', 'image/png'], ['auth.js','text/javascript'],
   ['presence.js','text/javascript'],
+  ['board-vendor.js','text/javascript'], ['board-workspace.js','text/javascript'], ['board-workspace.css','text/css'],
+  ['weekly.js','text/javascript'], ['weekly.css','text/css'],
   ['auth.css','text/css'], ['dingtalk-sdk-3.0.12.js','text/javascript'],
   ['glass-theme.css','text/css'], ['glasswork.js','text/javascript'], ['lens.js','text/javascript']
 ]);

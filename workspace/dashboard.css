@@ -7,8 +7,8 @@
 .dash-gantt{height:8px;min-width:90px;background:#e8eef8;border-radius:3px}.dash-gantt i{display:block;min-width:2px;height:100%;background:#3881cc;border-radius:3px}
 .dash-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.dash-section-head h2{margin:0}.dash-section-head .rec-btn,.dash-table .gantt-summary a{min-height:30px;font-size:12px;color:var(--ink);padding:5px 10px}
 .manager-switch{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-.manager-switch>span{margin-right:5px}.manager-switch button,.calendar-month{border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;padding:4px 9px;line-height:1.5;font:inherit}
-.manager-switch button[aria-pressed=true],.calendar-month[aria-current=date]{background:#eaf2fe;border-color:#bad0ed;color:#194b91;font-weight:650}
+.manager-switch>span{margin-right:5px}.manager-switch button{border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;padding:4px 9px;line-height:1.5;font:inherit}
+.manager-switch button[aria-pressed=true]{background:#eaf2fe;border-color:#bad0ed;color:#194b91;font-weight:650}
 .dashboard-project-filters .manager-switch{flex:0 0 100%}
 .dashboard-project-filters [type=search]{padding:4px 10px;flex:1 1 155px}
 @media(max-width:600px){.dashboard-project-filters .manager-switch,.dashboard-project-filters [type=search]{grid-column:1 / -1}}

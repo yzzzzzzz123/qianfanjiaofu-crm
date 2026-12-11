@@ -1,3 +1,4 @@
+import {renderDueLedger,renderViewLinks} from './board-workspace.js';
 import { workspaceFetch } from './auth.js';
 import { downloadPlanTemplate, mountPlanning } from './planning.js';
 import { projectActions,projectDetailFields,projectDetailsChanges } from './management.js';
@@ -12,7 +13,7 @@ const pageNames = {
   projects: '项目台账', payments: '回款管理', milestones: '交付阶段',
   ops: '运维台账', activities: '项目跟进',workhours:'工时填报',team:'团队投入'
 };
-const pageSize = 15;
+const paymentPageSize = 10;
 const currency = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 2});
 const collator = new Intl.Collator('zh-CN', {numeric: true});
 const projectStages = ['立项', '需求方案', '执行交付', '验收', '已结项', '运维中', '暂停'];
@@ -43,35 +44,6 @@ function dueStatus(date, asOf = chinaDay.format(new Date())) {
   if (!Number.isFinite(days)) return '有到期日';
   if (days < 0) return '已到期';
   return days <= 30 ? '30天内到期' : days<=60?'60天内到期':'在保';
-}
-function opsCalendar(ctx,rows) {
-  const query=ctx.route.query,now=chinaDay.format(new Date()),requested=query.get('month');
-  const month=/^\d{4}-(0[1-9]|1[0-2])$/.test(requested || '')?requested:now.slice(0,7);
-  const start=new Date(month+'-01T00:00:00Z');
-  const monthDate=offset=>new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+offset,1));
-  const end=monthDate(1),days=Math.round((end-start)/86400000),byDay=new Map();
-  for (const o of rows) {
-    if (!o.expiresOn?.startsWith(month+'-')) continue;
-    if (!byDay.has(o.expiresOn)) byDay.set(o.expiresOn,[]);
-    byDay.get(o.expiresOn).push(o);
-  }
-  const calendarLink=(params,label,cls='rec-btn',attrs='')=>`<a class="${cls}" href="${esc(href('ops','',paramsWith(query,params)))}" ${attrs}>${esc(label)}</a>`;
-  const months=[...new Set(rows.filter(o=>o.expiresOn).map(o=>o.expiresOn.slice(0,7)))].sort();
-  const blanks=(start.getUTCDay()+6)%7,bits=Array.from({length:blanks},()=>'<td></td>');
-  for(let d=1;d<=days;d++){
-    const date=month+'-'+String(d).padStart(2,'0'),n=byDay.get(date)?.length;
-    bits.push('<td>'+ (n?calendarLink({day:date,p:1},d+' · '+n,'calendar-date','aria-current="'+(date===query.get('day')?'date':'false')+'" aria-label="'+date+'，'+n+' 项服务到期"'):'<span>'+d+'</span>')+'</td>');
-  }
-  const weeks=[];
-  for(let i=0;i<bits.length;i+=7) weeks.push('<tr>'+bits.slice(i,i+7).join('')+'</tr>');
-  const selected=byDay.has(query.get('day'))?query.get('day'):'';
-  return `<section class="rec-panel rec-report"><h2>到期日历</h2><div class="service-calendar-controls">
-    ${calendarLink({month:monthDate(-1).toISOString().slice(0,7),day:null},'‹ 上月')} <b>${start.getUTCFullYear()}年${start.getUTCMonth()+1}月</b>
-    ${calendarLink({month:end.toISOString().slice(0,7),day:null},'下月 ›')}<div class="calendar-months"><span>有到期的月份</span>
-    ${months.map(m=>calendarLink({month:m,day:null},m,'calendar-month','aria-current="'+(m===month?'date':'false')+'"')).join('') || '无'}</div></div><div class="rec-scroll"><table class="rec-table service-calendar"><thead><tr>
-    ${[...'一二三四五六日'].map(v=>'<th>周'+v+'</th>').join('')}</tr></thead><tbody>${weeks.join('')}</tbody></table></div>
-    ${selected?'<h3>'+esc(selected)+' 到期服务</h3>'+((byDay.get(selected) || []).map(o=>`<p><a class="rec-link" href="${esc(routeToRecord(ctx,'ops',o.id))}">${display(o.name || o.client)}</a>
-    ${o.projectId && ctx.data.projects.some(p=>p.id===o.projectId)?'<a class="rec-btn" href="'+esc(routeToRecord(ctx,'projects',o.projectId,'business'))+'">查看项目</a>':'<small>尚未关联项目</small>'}</p>`).join('')):''}</section>`;
 }
 function paymentStatus(row) {
   if (row.separateReceiptId) return '计划（实收另录）';
@@ -110,8 +82,11 @@ function button(ctx, action, label, icon, primary = false) {
 function editRow(kind,id,label) {
   return `<button type="button" class="rec-edit-row" data-rec-action="${kind}" data-rec-id="${esc(id)}">${label}</button>`;
 }
+function canDeleteRecord(ctx,kind,row) {
+  return ctx.session.user?.role==='owner' && !(kind==='comms' && row?.convertedRiskId);
+}
 export function deleteControl(ctx,kind,row,{label,buttonClass='rec-edit-row'}={}) {
-  if(ctx.session.user?.role!=='owner' || kind==='comms' && row.convertedRiskId) return '';
+  if(!canDeleteRecord(ctx,kind,row)) return '';
   return `<button type="button" class="${esc(buttonClass)}" data-delete-kind="${esc(kind)}" data-delete-id="${esc(row.id)}">${esc(label || (kind==='customerIssues'?'清除登记':'删除'))}</button>`;
 }
 export function confirmDeletion(ctx,kind,row) {
@@ -197,18 +172,35 @@ function findText(row, fields, term) {
 function reportPanel(title,content) {
   return '<section class="rec-panel rec-report"><h2>'+esc(title)+'</h2>'+content+'</section>';
 }
+function listPage(ctx,rows,key,size,unit,label,note='') {
+  const query=ctx.route.query;
+  const pages=Math.max(1,Math.ceil(rows.length/size));
+  const page=Math.min(pages,Math.max(1,Number.parseInt(query.get(key),10) || 1));
+  const start=(page-1)*size,visible=rows.slice(start,start+size);
+  const range=visible.length?(start+1)+'–'+(start+visible.length)+' / ':'';
+  function link(n,text) {
+    if(n<1 || n>pages) return '<button class="rec-pagebtn" disabled>'+text+'</button>';
+    const url=href(ctx.route.page,'',paramsWith(query,{[key]:n===1?null:n}));
+    return '<a class="rec-pagebtn" href="'+esc(url)+'">'+text+'</a>';
+  }
+  const footer='<footer class="rec-paging"><span>'+range+rows.length+' '+unit+note+'</span>'+
+    '<nav aria-label="'+esc(label)+'" data-page-key="'+esc(key)+'">'+link(page-1,'上一页')+
+    '<span>'+page+' / '+pages+'</span>'+link(page+1,'下一页')+'</nav></footer>';
+  return {visible,footer};
+}
 function contractReport(ctx,projects) {
   const status=p=>p.paymentNeedsReview || p.contractBalance==null?'资料待补':p.contractBalance>0?'未回款':p.contract>0?'已全额':'';
-  const buckets=['全部','资料待补','未回款','已全额'],query=ctx.route.query;
+  const signals=p=>[p.contractStatus==='未补签'?'合同未补签':'',p.overdue>0?'分期逾期 '+money(p.overdue):'',status(p)==='资料待补'?'资料待补':''].filter(Boolean).join(' · ')||'—';
+  const buckets=['全部','有风险','资料待补','未回款','已全额'],query=ctx.route.query;
+  const matches=(p,key)=>key==='全部' || (key==='有风险'?signals(p)!=='—':status(p)===key);
   const filter=buckets.includes(query.get('contracts'))?query.get('contracts'):'全部';
-  const rows=projects.filter(p=>filter==='全部'||status(p)===filter).sort((a,b)=>(b.contractBalance??-1)-(a.contractBalance??-1));
+  const rows=projects.filter(p=>matches(p,filter)).sort((a,b)=>(b.contractBalance??-1)-(a.contractBalance??-1));
   const tabs='<nav class="project-stage-tabs" aria-label="合同回款筛选">'+buckets.map(key=>{
-    const count=key==='全部'?projects.length:projects.filter(p=>status(p)===key).length;
-    return '<a href="'+esc(href('payments','',paramsWith(query,{contracts:key==='全部'?null:key,p:1})))+'"'+(key===filter?' aria-current="true"':'')+'>'+key+' <small>'+count+'</small></a>';
+    const count=projects.filter(p=>matches(p,key)).length;
+    return '<a href="'+esc(href('payments','',paramsWith(query,{contracts:key==='全部'?null:key,contractPage:null})))+'"'+(key===filter?' aria-current="true"':'')+'>'+key+' <small>'+count+'</small></a>';
   }).join('')+'</nav>';
   const rate=p=>p.contract>0 && p.collected!=null?100*p.collected/p.contract:null;
   const pct=p=>rate(p)==null?'待核实':currency.format(rate(p))+'%';
-  const signals=p=>[p.contractStatus==='未补签'?'合同未补签':'',p.overdue>0?'分期逾期 '+money(p.overdue):'',status(p)==='资料待补'?'资料待补':''].filter(Boolean).join(' · ')||'—';
   const balanceLabel=p=>p.contractBalance==null?'待核实':money(p.contractBalance);
   const sumLabel=(ps,key)=>{const amount=sums(ps,key).amount;return amount==null?'待核实':money(amount);};
   const overdueLabel=ps=>{
@@ -221,8 +213,9 @@ function contractReport(ctx,projects) {
     metric('已录回款',sumLabel(projects,'collected'),pending+' 个项目资料待补')+
     metric('合同余额（含待核实）',sumLabel(projects,'contractBalance'),pending?'存在待核实项目':'按已录数据汇总')+
     metric('已到期未回款',overdueLabel(projects),projects.filter(p=>p.overdue>0).length+' 个项目有已核实逾期');
+  const page=listPage(ctx,rows,'contractPage',paymentPageSize,'个项目','合同台账分页');
   const ledger=reportPanel('合同与回款台账',tabs+compactTable(ctx,['客户 / 项目','负责PM','合同额','产品金额','开发服务包','已录回款','合同余额','回款率','风险'],
-    rows.map(p=>[projectAnchor(ctx,p,'business')+'<small class="rec-secondary">'+display(p.client)+'</small>',display(p.owner),money(p.contract),money(p.productAmount),money(p.serviceAmount),money(p.collected),balanceLabel(p),pct(p),esc(signals(p))])));
+    page.visible.map(p=>[projectAnchor(ctx,p,'business')+'<small class="rec-secondary">'+display(p.client)+'</small>',display(p.owner),money(p.contract),money(p.productAmount),money(p.serviceAmount),money(p.collected),balanceLabel(p),pct(p),esc(signals(p))]))+page.footer);
   const groups=new Map();
   for(const p of projects) {
     const owner=p.owner||'待分配';
@@ -248,32 +241,63 @@ function contractReport(ctx,projects) {
   }).filter(Boolean);
   const legend=[...bands].map(([name,count],i)=>'<li><i style="background:'+colors[i]+'"></i>'+name+' <strong>'+count+'</strong></li>').join('');
   const ring=projects.length?'<div class="payment-distribution"><div class="payment-ring" style="background:conic-gradient('+segments.join(',')+')" aria-hidden="true"><span>'+projects.length+'<small>项目</small></span></div><ul>'+legend+'</ul></div>':'<p>当前筛选下没有项目。</p>';
-  const amounts=projects.filter(p=>p.contractBalance>0).sort((a,b)=>b.contractBalance-a.contractBalance).slice(0,8);
+  const amounts=projects.filter(p=>p.contractBalance>0).sort((a,b)=>b.contractBalance-a.contractBalance).slice(0,5);
   const bars=(items,max)=>items.length?items.map(([label,value,text])=>'<div class="rec-bar"><span>'+label+'</span><progress max="'+Math.max(1,max)+'" value="'+value+'"></progress><strong>'+esc(text)+'</strong></div>').join(''):'<p class="rec-muted">暂无已录余额</p>';
-  const analysis=reportPanel('回款分析','<div class="rec-charts"><div><h3>回款率分布</h3>'+ring+'</div><div><h3>合同余额 TOP8</h3>'+
+  const analysis=reportPanel('回款分析','<div class="rec-charts"><div><h3>回款率分布</h3>'+ring+'</div><div><h3>合同余额 TOP5</h3>'+
     bars(amounts.map(p=>[projectAnchor(ctx,p,'business'),p.contractBalance,money(p.contractBalance)]),amounts[0]?.contractBalance||0)+'</div></div>');
-  const reminders=projects.filter(p=>signals(p)!=='—');
-  const remindersView=reportPanel('回款规则提醒',reminders.length?compactTable(ctx,['项目','核对事项'],reminders.map(p=>[projectAnchor(ctx,p,'business'),esc(signals(p))])):'<p>当前范围暂无已识别的回款提醒。</p>');
-  return {metrics,summary:ledger+grouped+analysis+remindersView};
+  return {metrics,summary:ledger+grouped+analysis};
 }
-function serviceReport(ctx,rows) {
-  const buckets=['待补日期','已超期','30天内','60天内','正常在保','免费运维'];
-  const group=o=>!o.expiresOn?'待补日期':o.status==='已到期'?'已超期':o.fee===0?'免费运维':o.status==='30天内到期'?'30天内':o.status==='60天内到期'?'60天内':'正常在保';
-  const acts=service=>'<button type="button" class="rec-btn small-action" data-rec-action="edit-ops" data-rec-id="'+esc(service.id)+'">编辑运维</button>';
-  const projectById=new Map(ctx.data.projects.map(p=>[p.id,p]));
-  const board=reportPanel('到期看板','<div class="service-board">'+buckets.map(label=>{
-    const col=rows.filter(o=>group(o)===label).sort((a,b)=>(a.expiresOn||'').localeCompare(b.expiresOn||''));
-    return '<section><h3>'+label+' <small>'+col.length+'</small></h3>'+(col.length?col.map(o=>{
-      const p=projectById.get(o.projectId);
-      const target=p?routeToRecord(ctx,'projects',p.id,'business'):routeToRecord(ctx,'ops',o.id);
-      return '<div class="service-card"><a class="rec-link" href="'+esc(target)+'">'+display(o.client||o.name)+'</a><p>'+display(o.name)+'</p><span>'+display(o.expiresOn)+' · '+display(o.owner)+'</span><p>'+money(o.fee)+' / 年</p>'+acts(o)+'</div>';
-    }).join(''):'<p class="rec-muted">无</p>')+'</section>';
-  }).join('')+'</div>');
-  const urgent=rows.filter(o=>o.status==='已到期'),soon=rows.filter(o=>o.status==='30天内到期'),free=rows.filter(o=>o.fee===0),known=sums(rows,'fee');
-  const list=(group,text)=>group.length?'<p><strong>'+text+'（'+group.length+'）</strong>　'+group.map(o=>'<a class="rec-link" href="'+esc(routeToRecord(ctx,'ops',o.id))+'">'+display(o.name||o.client)+'</a>').join('、')+'</p>':'';
-  return {metrics:metric('运维记录',rows.length+' 条')+metric('30天内到期',soon.length+' 条')+metric('已超期',urgent.length+' 条')+
-    metric('已录年运维费',money(known.amount),(rows.length-known.count)+' 条费用待补 · 已录服务器费 '+money(sums(rows,'serverFee').amount)),
-    summary:board+opsCalendar(ctx,rows)+reportPanel('运维规则提醒',list(urgent,'已超运维期')+list(soon,'30 天内续签')+list(free,'免费运维')||'<p>当前范围暂无已识别的超期、临期或免费服务。</p>')};
+const servicePeriods = [
+  ['已到期','已超期'], ['30天内到期','30天内'], ['60天内到期','60天内'],
+  ['在保','正常在保'], ['未填日期','待补日期']
+];
+
+function renderServiceLedger(ctx) {
+  const {data,root}=ctx;
+  let query=new URLSearchParams(ctx.route.query);
+  // Older links used the status parameter for free services.
+  if(query.get('status')==='免费') {
+    query.delete('status');
+    query.set('free','1');
+  }
+  const projects=new Map(data.projects.map(project=>[project.id,project]));
+  const term=(query.get('q') || '').trim().toLocaleLowerCase();
+  const rows=data.ops.map(row=>({...row,projectName:projects.get(row.projectId)?.name || '',status:dueStatus(row.expiresOn)}))
+    .filter(row=>(!query.get('project') || row.projectId===query.get('project')) &&
+      (!query.get('owner') || people(row.owner).includes(query.get('owner'))) &&
+      findText(row,['name','client','owner','projectName','scope','note'],term) &&
+      (!query.get('fromDate') || row.expiresOn && row.expiresOn>=query.get('fromDate')) &&
+      (!query.get('toDate') || row.expiresOn && row.expiresOn<=query.get('toDate')));
+  const known=sums(rows,'fee');
+  const metrics=metric('运维记录',rows.length+' 条')+
+    metric('30天内到期',rows.filter(r=>r.status==='30天内到期').length+' 条')+
+    metric('已超期',rows.filter(r=>r.status==='已到期').length+' 条')+
+    metric('已录年运维费',money(known.amount),(rows.length-known.count)+' 条费用待补 · 已录服务器费 '+money(sums(rows,'serverFee').amount));
+  root.innerHTML='<div class="rec-page">'+header(pageNames.ops,'服务期限、续费跟进与已录费用',button(ctx,'add-ops','添加运维记录','plus',true))+
+    ledgerFilters(ctx,{placeholder:'搜索客户 / 运维项',count:rows.length+' 条',dates:['fromDate','toDate',query.get('fromDate') || '',query.get('toDate') || '']})+
+    '<div class="rec-metrics">'+metrics+'</div><section class="rec-panel rec-report" aria-label="运维服务清单"><div data-board-due></div></section></div>';
+  const host=root.querySelector('[data-board-due]');
+  function updateTable(changes) {
+    query=new URLSearchParams(paramsWith(query,changes));
+    history.replaceState(history.state,'',href('ops','',query));
+    drawTable();
+  }
+  function drawTable() {
+    const routeCtx={...ctx,route:{...ctx.route,query}};
+    renderDueLedger(host,{
+      rows,periods:servicePeriods,query,update:updateTable,money,
+      details:row=>routeToRecord(routeCtx,'ops',row.id),
+      project:row=>projects.has(row.projectId)?routeToRecord(routeCtx,'projects',row.projectId,'business'):null,
+      edit:row=>openServiceForm(ctx,row,row.projectId),
+      remove:canDeleteRecord(ctx,'ops')?row=>confirmDeletion(ctx,'ops',row):null
+    });
+  }
+  drawTable();
+  bindLedgerFilters(root.querySelector('.ledger-filters'),values=>{
+    const filters={...values,q:String(values.q || '').trim(),p:1};
+    ctx.navigate('ops','',paramsWith(query,filters));
+  },ctx.toast);
+  bindActions(ctx);
 }
 
 function buildList(ctx) {
@@ -290,22 +314,6 @@ function buildList(ctx) {
   const numCol=(key,label)=>col(key,label,row=>money(row[key]),'rec-num');
   const enriched=rows=>rows.map(r=>({...r,projectName:projectFor(r.projectId)?.name || '',projectClient:projectFor(r.projectId)?.client || ''}));
   const projectCol=tab=>col('projectName','所属项目',r=>projectAnchor(ctx,projectFor(r.projectId),tab),'rec-wide');
-  if (route.page==='ops') {
-    const visible=enriched(data.ops).map(o=>({...o,status:dueStatus(o.expiresOn)})).filter(o=>
-      matchesProject(o) && matchesOwner(o) && findText(o,['name','client','owner','projectName','scope','note'],term) &&
-      (!query.get('fromDate') || o.expiresOn && o.expiresOn>=query.get('fromDate')) && (!query.get('toDate') || o.expiresOn && o.expiresOn<=query.get('toDate')));
-    const bands=['已到期','30天内到期','60天内到期','在保','免费','未填日期'];
-    const inBand=(o,band)=>band==='免费'?o.fee===0:o.status===band;
-    const rows=visible.filter(o=>!status || inBand(o,status));
-    return {rows, all:data.ops.length, item:'条运维记录',search:'搜索客户、运维名称或负责人',
-      primary:button(ctx,'add-ops','添加运维记录','plus',true),subtitle:'服务期限、续费跟进与已录费用',...serviceReport(ctx,rows),detailsTitle:'运维明细',
-      filters:'<label>时间 <input aria-label="开始日期" type="date" name="fromDate" value="'+esc(query.get('fromDate'))+'"></label><label>至 <input aria-label="结束日期" type="date" name="toDate" value="'+esc(query.get('toDate'))+'"></label>'+
-        selectFilter('owner','项目经理',data.ops.flatMap(o=>people(o.owner)),query),
-      rowFilters:selectFilter('status','期限状态',bands,query),
-      cols:[col('name','运维事项 / 客户',o=>`<a class="rec-link rec-project-link" href="${esc(routeToRecord(ctx,'ops',o.id))}">${display(o.name || o.client)}</a><small class="rec-secondary">${display(o.client)}</small>`,'rec-wide'),
-        textCol('owner','负责人'),textCol('expiresOn','到期日期'),col('status','期限状态',o=>badge(o.status)),numCol('fee','运维费'),numCol('serverFee','服务器费'),
-        col('','操作',o=>editRow('edit-ops',o.id,'编辑 / 续签')+deleteControl(ctx,'ops',o))]};
-  }
   if (route.page==='payments') {
     const rows=enriched(data.payments).map(r=>({...r,owner:projectFor(r.projectId)?.owner,status:paymentStatus(r),dueDate:r.dueDate || r.planDueDate}))
       .filter(r=>matchesProject(r) && matchesOwner(r) && (!status || status===r.status ||
@@ -339,6 +347,7 @@ function emptyBlock(ctx,title,action) {
   return `<div class="rec-empty">${ctx.icon('clipboard')}<strong>${esc(title)}</strong>${action || ''}</div>`;
 }
 function renderList(ctx) {
+  if(ctx.route.page==='ops') return renderServiceLedger(ctx);
   const {route,root,data} = ctx;
   const {rows,all,item,search,filters,cols,primary='',subtitle='',metrics='',summary='',rowFilters='',detailsTitle=''}=buildList(ctx);
   const query=route.query;
@@ -350,41 +359,37 @@ function renderList(ctx) {
     if (y==null || y==='') return -1;
     return direction*(numberKnown(x)&&numberKnown(y)?x-y:collator.compare(String(x),String(y)));
   });
-  const pages=Math.max(1,Math.ceil(rows.length/pageSize));
-  const p=Math.min(pages,Math.max(1,Number.parseInt(query.get('p'),10)||1));
-  const visible=rows.slice((p-1)*pageSize,p*pageSize);
+  const payments=route.page==='payments';
+  const page=listPage(ctx,rows,'p',payments?paymentPageSize:15,item,payments?'分期记录分页':'列表分页',activeFilters?'（全部 '+all+'）':'');
   const headings=cols.map(c=>{
     if (!c.key) return `<th scope="col">${esc(c.label)}</th>`;
     const active=sortedKey===c.key;
     const params=paramsWith(query,{sort:c.key,direction:active && direction===1?'desc':'asc',p:1});
     return `<th scope="col" class="${c.extra}" aria-sort="${active?(direction===1?'ascending':'descending'):'none'}"><a class="rec-sort" href="${esc(href(route.page,'',params))}">${esc(c.label)}<span aria-hidden="true">${active?(direction===1?'↑':'↓'):'↕'}</span></a></th>`;
   }).join('');
-  const table=`<div class="rec-scroll" tabindex="0" role="region" aria-label="${pageNames[route.page]}"><table class="rec-table"><thead><tr>${headings}</tr></thead><tbody>${visible.map(row=>`<tr>${cols.map(c=>`<td class="${c.extra}">${c.displayCell(row)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  const pageLink=(n,label,disabled)=>disabled ? `<button class="rec-pagebtn" disabled>${label}</button>` : `<a class="rec-pagebtn" href="${esc(href(route.page,'',paramsWith(query,{p:n})))}">${label}</a>`;
+  const table=`<div class="rec-scroll" tabindex="0" role="region" aria-label="${pageNames[route.page]}"><table class="rec-table"><thead><tr>${headings}</tr></thead><tbody>${page.visible.map(row=>`<tr>${cols.map(c=>`<td class="${c.extra}">${c.displayCell(row)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const selectedProject=query.get('project') ? data.projects.find(row=>row.id===query.get('project')) : null;
   const projectSubpage=route.page==='milestones' || route.page==='activities';
   const projectReturn=projectSubpage?href('projects','',query.get('from')==='projects'?new URLSearchParams(query.get('back') || ''):{}):'';
   const clearFilters=href(route.page,'',projectSubpage && query.get('from')==='projects'?{from:'projects',back:query.get('back') || ''}:{});
   const searchBox=`<label class="rec-search">${ctx.icon('search')}<input name="q" type="search" autocomplete="off" aria-label="${search}" placeholder="${search}" value="${esc(query.get('q'))}"></label>`;
-  const ledger=['payments','ops'].includes(route.page);
   root.innerHTML=`<div class="rec-page">${projectSubpage?`<a class="rec-back" href="${esc(projectReturn)}">${ctx.icon('chevron-left')}返回项目台账</a>`:''}${header(pageNames[route.page],subtitle,primary)}
-    ${ledger?ledgerFilters(ctx,{placeholder:route.page==='ops'?'搜索客户 / 运维项':'搜索客户 / 项目',count:route.page==='ops'?rows.length+' 条':data.projects.filter(p=>(!query.get('owner') || people(p.owner).includes(query.get('owner'))) && findText(p,['name','client','owner'],(query.get('q')||'').toLowerCase()) && (!query.get('project') || p.id===query.get('project'))).length+' 个项目',dates:route.page==='ops'?['fromDate','toDate',query.get('fromDate')||'',query.get('toDate')||'']:null}):`<form class="rec-filters" data-record-filters>${searchBox}${filters}<button class="rec-btn">查询</button>
+    ${payments?ledgerFilters(ctx,{placeholder:'搜索客户 / 项目',count:data.projects.filter(p=>(!query.get('owner') || people(p.owner).includes(query.get('owner'))) && findText(p,['name','client','owner'],(query.get('q')||'').toLowerCase()) && (!query.get('project') || p.id===query.get('project'))).length+' 个项目'}):`<form class="rec-filters" data-record-filters>${searchBox}${filters}<button class="rec-btn">查询</button>
       ${activeFilters?`<a class="rec-link" href="${esc(clearFilters)}">清除筛选</a>`:''}${selectedProject?`<small class="rec-scope">${esc(selectedProject.name)}</small>`:''}</form>`}
     ${metrics?`<div class="rec-metrics">${metrics}</div>`:''}${summary}
     <section class="rec-panel">${detailsTitle?`<div class="project-panel-head"><h2>${detailsTitle}</h2>${rowFilters||''}</div>`:''}
     ${rows.length?table:emptyBlock(ctx,activeFilters?'没有符合筛选条件的记录':(route.page==='activities'?'还没有项目跟进记录':'暂无'+pageNames[route.page]+'记录'),activeFilters?'':route.page==='activities'&&data.projects.length?button(ctx,'activity','记录第一条跟进','plus'):'')}
-    <footer class="rec-paging"><span>${rows.length ? ((p-1)*pageSize+1)+'–'+Math.min(p*pageSize,rows.length)+' / ' : ''}${rows.length} ${item}${activeFilters?'（全部 '+all+'）':''}</span>
-    <nav aria-label="列表分页">${pageLink(p-1,'上一页',p<=1)}<span>${p} / ${pages}</span>${pageLink(p+1,'下一页',p>=pages)}</nav></footer></section></div>`;
+    ${page.footer}</section></div>`;
   const form=root.querySelector('[data-record-filters],.ledger-filters');
   function applyFilters(e) {
     e.preventDefault();
     const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
     if(values.fromDate && values.toDate && values.fromDate>values.toDate) {ctx.toast('开始日期不能晚于结束日期');return;}
-    ctx.navigate(route.page,'',paramsWith(query,{...values,p:1}));
+    ctx.navigate(route.page,'',paramsWith(query,{...values,p:1,contractPage:null}));
   }
   form.addEventListener('submit',applyFilters);
   form.querySelectorAll('select,input[type=date]').forEach(control=>control.addEventListener('change',applyFilters));
-  if(ledger){bindFilterActions(form);const clear=form.querySelector('[data-clear-ledger]');if(clear)clear.onclick=()=>{form.elements.q.value='';form.requestSubmit();};}
+  if(payments){bindFilterActions(form);const clear=form.querySelector('[data-clear-ledger]');if(clear)clear.onclick=()=>{form.elements.q.value='';form.requestSubmit();};}
   root.querySelector('.project-panel-head select[name=status]')?.addEventListener('change',e=>ctx.navigate(route.page,'',paramsWith(query,{status:e.target.value,p:1})));
   bindActions(ctx);
 }
@@ -553,6 +558,7 @@ function renderProject(ctx,p) {
   if(insights)renderProjectInsights(ctx,p,tab,sets,insights);
   const health=ctx.root.querySelector('.health-detail');
   if(health)health.open=true;
+  renderViewLinks(ctx.root.querySelector('.project-section-tabs'));
   projectActions(ctx,p);
 }
 function renderProjectWorkspace(ctx,projects) {

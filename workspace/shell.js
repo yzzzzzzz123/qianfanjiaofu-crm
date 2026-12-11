@@ -1,5 +1,7 @@
+import {renderBoardNav,releaseContent} from './board-workspace.js';
 import './glasswork.js';
 import { icon } from './icons.js';
+import {renderWeekly,confirmWeeklyLeave,releaseWeeklyEditor} from './weekly.js';
 import { renderMinutes } from './minutes.js';
 import {renderCustomer} from './customer.js';
 import { renderOverview } from './overview.js';
@@ -11,7 +13,7 @@ import { ensureSession, isProjectOnlyPerson, isProjectPeoplePage, logout, public
 import { startPresence } from './presence.js';
 
 const modules = [
-  ['overview','总览','grid'], ['projects','项目','briefcase'], ['workhours','工时填报','clock'],
+  ['overview','总览','grid'], ['projects','项目','briefcase'], ['workhours','工时填报','clock'], ['weekly','项目周报','book'],
   ['comms','客户沟通','activity'], ['risks','风险','alert'], ['payments','回款','coins'],
   ['ops','运维','shield'], ['archive','已关闭项目','folder'], ['settings','设置','settings']
 ];
@@ -92,9 +94,9 @@ function renderNav(route) {
   }).join('')+'<button type="button" aria-controls="rail">'+icon('more')+'<span>更多模块</span></button>';
   mobile.querySelector('button').onclick=()=>navState(true);
   const nav = document.getElementById('navigation');
-  nav.innerHTML=modules.map(([page,title,symbol])=>
-    '<a class="nav-link" href="'+routeUrl(page)+'" title="'+title+'"'+
-    (parent===page?' aria-current="page"':'')+'>'+icon(symbol)+'<span class="nav-label">'+title+'</span></a>').join('');
+  renderBoardNav(nav,modules,parent,routeUrl,icon,{
+    projects:currentData.projects.length,archive:currentData.archived?.length
+  });
 }
 
 function renderTeam() {
@@ -121,14 +123,17 @@ function renderTeam() {
     '<h2 class="section-title">成员与项目</h2><div class="tool-card team-table"><table><thead><tr><th>成员</th><th>业务角色</th><th>负责项目</th></tr></thead><tbody>'+
     (rows||'<tr><td colspan="3">当前没有成员记录</td></tr>')+'</tbody></table></div>';
 }
+function confirmWorkspaceLeave() { return confirmPlanningLeave() && confirmWeeklyLeave(); }
 function render() {
   if (!currentData) return;
   const approved=approvedHashUrl===location.href;approvedHashUrl='';
-  if (!approved && !confirmPlanningLeave()) {
+  if (!approved && !confirmWorkspaceLeave()) {
     if (renderedHref && location.href!==renderedHref) history.replaceState(history.state,'',renderedHref);
     return false;
   }
   releasePlanningGuard();
+  releaseWeeklyEditor();
+  releaseContent(root);
   globalThis.WorkloadCharts?.hideTooltip();
   renderedHref=location.href;
   const route = readRoute();
@@ -137,6 +142,7 @@ function render() {
   document.getElementById('crumb').textContent = route.page === 'projects' && route.id ? '项目详情' : page[1];
   document.title = document.getElementById('crumb').textContent + ' · 千帆交付 CRM';
   if (route.page === 'overview') renderOverview(context());
+  else if (route.page === 'weekly') renderWeekly(context());
   else if (route.page === 'minutes') renderMinutes(context());
   else if (['comms','risks','customerIssues'].includes(route.page)) renderCustomer(context());
   else if (route.page === 'archive') renderArchive(context());
@@ -219,7 +225,7 @@ document.getElementById('scrim').addEventListener('click',()=>navState());
 media.addEventListener('change',()=>navState());
 window.navigation?.addEventListener('navigate',event=>{
   if (!event.hashChange || !event.cancelable) return;
-  if (!confirmPlanningLeave()) event.preventDefault();
+  if (!confirmWorkspaceLeave()) event.preventDefault();
   else approvedHashUrl=event.destination.url;
 });
 function projectContext(hash) {
@@ -236,8 +242,23 @@ window.addEventListener('hashchange',()=>{
   const nextTab=tabs && renderedHref && projectContext(new URL(renderedHref).hash)===projectContext(location.hash);
   const tabTop=nextTab && tabs.getBoundingClientRect().top;
   const focusTab=nextTab && tabs.contains(document.activeElement);
+  const paymentLink=readRoute().page==='payments' ? [...root.querySelectorAll('.rec-paging a')].find(a=>a.href===location.href) : null;
+  const pager=paymentLink?.closest('[data-page-key]');
+  const pagerTop=pager?.getBoundingClientRect().top;
+  const focusedPageLink=pager && pager.contains(document.activeElement)?document.activeElement.textContent:null;
   if(render()===false)return;
   navState();
+  if(pager) {
+    const current=root.querySelector('[data-page-key="'+pager.dataset.pageKey+'"]');
+    if(current) {
+      if(focusedPageLink) {
+        const links=[...current.querySelectorAll('a')];
+        (links.find(a=>a.textContent===focusedPageLink) || links[0])?.focus({preventScroll:true});
+      }
+      window.scrollBy({top:current.getBoundingClientRect().top-pagerTop,behavior:'instant'});
+      return;
+    }
+  }
   if(!nextTab){
     if (listFilter===undefined || root.querySelector('.project-index-list')?.dataset.filters!==listFilter) window.scrollTo(0,0);
     refreshProjects();
@@ -274,7 +295,7 @@ function showDeveloperView() {
     const next = picker.value;
     if (next === activeId) return;
     picker.value = activeId;
-    if (!confirmPlanningLeave()) return;
+    if (!confirmWorkspaceLeave()) return;
     picker.disabled = true;
     frame.inert=true;
     try { await switchView(session,next); }
@@ -303,7 +324,7 @@ async function start() {
       info.querySelector('small').textContent=isManager()?'项目经理':'管理员';
       const signout=document.getElementById('signout');
       signout.hidden=false;
-      signout.onclick=async()=>{if(!confirmPlanningLeave()) return;
+      signout.onclick=async()=>{if(!confirmWorkspaceLeave()) return;
         try{await logout();releasePlanningGuard();location.reload();}catch(err){toast(err.message);}};
     }
     startPresence(session,()=>readRoute().page);

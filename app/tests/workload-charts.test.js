@@ -170,12 +170,14 @@ test('每日五档边界包含小数，个人和团队采用相同小时分档',
   }
 });
 
-test('每日矩阵为无字方格，最新日期在左，选中状态保留可访问描述且不修改原模型', () => {
+test('每日矩阵标出已填小时与未填占位，最新日期在左且选中状态保留可访问描述', () => {
   const model = charts.managerModel(input()), before = JSON.stringify(model);
   const html = charts.renderManager(model, { selectedDate: '2026-10-17', selectedManagerId: 'pm1' });
   const buttons = [...html.matchAll(/<button type="button" class="wc-day-cell ([^"]*)"([^>]*(?:&gt;[^>]*)*)>([\s\S]*?)<\/button>/g)];
   assert.equal(buttons.length, model.rows.length * model.dates.length);
-  assert.equal(buttons.every(match => match[3] === ''), true);
+  const cells=model.rows.flatMap(row => [...row.cells].reverse());
+  assert.deepEqual(buttons.map(match => match[3]), cells.map(cell =>
+    `<span class="wc-day-value" aria-hidden="true">${cell.hasEntries ? cell.hours+' h' : '—'}</span>`));
   assert.equal(buttons.filter(match => match[1].includes('wc-day-selected')).length, 1);
   assert.match(html, /wc-day-selected[^>]*aria-pressed="true"/);
   assert.match(html, /最新日期在左/);

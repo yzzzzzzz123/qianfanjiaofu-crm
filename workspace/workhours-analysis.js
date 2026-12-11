@@ -19,7 +19,7 @@ export function renderHourAnalysis(host,ctx,initial) {
   for (const id of initial.getAll('scopeProject')) params.append('scopeProject',id);
   if(ctx.route.page==='overview' && !params.has('from') && !params.has('to')) {
     const end=params.get('date') || tzToday;
-    if(Number.isFinite(Date.parse(end))) {params.set('from',offset(end,-59));params.set('to',end);}
+    if(Number.isFinite(Date.parse(end))) {params.set('from',offset(end,-13));params.set('to',end);}
   }
   let version=0,result,acceptedParams,focusedManager=initial.get('detailManager') || '',detailScope=initial.get('detailScope') || '';
   host.classList.add('daily-analysis');
@@ -95,13 +95,13 @@ export function renderHourAnalysis(host,ctx,initial) {
     const periodInput='<div class="daily-heat-period"><label for="daily-heat-from">热力图日期</label>'+
       '<input id="daily-heat-from" type="date" data-param="from" aria-label="热力图开始日期" value="'+esc(r.from)+'">'+
       '<span>至</span><input type="date" aria-label="热力图结束日期" data-param="to" value="'+esc(r.to)+'"></div>';
-    host.innerHTML='<p class="hour-error" role="alert" hidden></p><div class="hours-toolbar"><div class="hours-filters"><div class="hours-filter-line">'+timeControls+managerSwitch+'</div></div></div>'+
+    host.innerHTML='<p class="hour-error" role="alert" hidden></p><div class="hours-toolbar"><div class="hours-filters"><div class="hours-filter-line">'+timeControls+managerSwitch+(ctx.session.user.role==='pm'?'<a class="rec-link" href="#/weekly?week='+esc(r.date)+'">查看当周周报</a>':'')+'</div></div></div>'+
       '<div class="rec-metrics hours-stats">'+metrics('经理本人合计工时',dayTotal(personal),personal.length?'小时':'',personal.length?n(sumHours(personal)/8)+' 人天 · '+personal.length+' 条工时记录':'所选日期暂无记录','daily-metric-personal')+
       metrics('负责项目的团队工时',dayTotal(team),team.length?'小时':'',team.length?n(sumHours(team)/8)+' 人天 · 包含经理与开发':'所选日期暂无团队记录','daily-metric-team')+
       metrics('有本人记录的经理',r.daily.filter(m=>m.personal.length).length+' / '+r.daily.length,'人','按实际投入人员统计')+
       metrics('当天团队参与',new Set(team.map(rec=>rec.memberId)).size,'人',new Set(team.map(rec=>rec.projectId)).size+' 个项目 · '+team.length+' 条工时记录')+'</div>'+
       '<section class="rec-panel hours-detail daily-heat-panel"><header><h2>项目经理工作量热力图</h2><div class="hours-switch" role="group" aria-label="热力图投入范围"><button type="button" data-heat-mode="personal" aria-pressed="'+(r.scope==='personal')+'">经理本人</button><button type="button" data-heat-mode="team" aria-pressed="'+(r.scope==='team')+'">负责项目的团队</button></div></header><div class="hours-chart-controls">'+
-      periodInput+'<div class="hours-switch" role="group" aria-label="工作量日期范围">'+period(7)+period(30)+period(60)+'</div></div>'+
+      periodInput+'<div class="hours-switch" role="group" aria-label="工作量日期范围">'+period(7)+period(14)+period(30)+period(60)+'</div></div>'+
       '<div class="hours-chart-surface">'+globalThis.WorkloadCharts.renderManager(r.chart,{selectedDate:r.date,selectedManagerId:manager?.id})+
       '<p class="wc-note">工作日参考：周一至周五</p></div></section>'+
       '<details class="daily-method"'+(methodOpen?' open':'')+'><summary>统计口径</summary><p>本人按实际投入人员统计，团队按经理当前负责的项目汇总交付工时。1 人天 = 8 小时。同一项目由多位经理负责时，团队合计按工时记录去重。</p></details>'+

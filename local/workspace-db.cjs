@@ -199,11 +199,12 @@ function editProject(db,id,payload,actor) {
     const assignments = changed.map(k => projectColumns[k] + '=?,').join('');
     db.prepare(`UPDATE workspace_projects SET ${assignments}revision=revision+1,
       updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?`).run(...changed.map(k => fields[k]),id);
+    if(changed.includes('stage'))recordWeeklyProgress(db,actor,id,'项目阶段',(before.stage || '未设置')+' → '+fields.stage);
     if (changed.includes('owner')) db.prepare('DELETE FROM workspace_project_creators WHERE project_id=?').run(id);
   }
   return {status:200,data:{project:projectOf(db,id)}};
 }
-function addActivity(db,payload) {
+function addActivity(db,payload,actor) {
   assertKeys(payload,['version','projectId','requestId','kind','body']);
   requireInput(typeof payload.projectId === 'string' && payload.projectId.length <= 128, '请选择项目');
   requireInput(['跟进','沟通','风险'].includes(payload.kind), '请选择有效的跟进类型');
@@ -214,7 +215,8 @@ function addActivity(db,payload) {
     projectOf(db,projectId);
     rememberProject(db,projectId,payload.version);
     const id = 'activity-' + randomUUID();
-    db.prepare('INSERT INTO workspace_activities(id,project_id,kind,body) VALUES(?,?,?,?)').run(id,projectId,kind,body);
+    db.prepare('INSERT INTO workspace_activities(id,project_id,kind,body,created_at) VALUES(?,?,?,?,?)').run(id,projectId,kind,body,weeklyWriteTime());
+    recordWeeklyProgress(db,actor,projectId,'activity','',id);
     return {activity:db.prepare(activitySelect + ' WHERE id=?').get(id)};
   });
 }
@@ -411,6 +413,137 @@ function auditDeveloperWrite(db,actor,result,editMatch,payload) {
     VALUES(?,?,?,?,?,?,?,?,?)`).run(actor.developerSubject,actor.developerName,actor.subject,actor.name,
       type,record.id,editMatch ? 'update' : 'create',payload.version,record.revision ?? null);
 }
+const weeklyColumns='manager_id AS managerId, manager_name AS managerName, week, status, entries, revision, updated_at AS updatedAt';
+function weeklyCategory(value) {
+  return value==='资料整理'?'客户资料整理':value;
+}
+function unpackWeekly(row) {
+  if(!row)return null;
+  const entries=JSON.parse(row.entries).map(entry=>entry.kind==='work'?{...entry,category:weeklyCategory(entry.category)}:entry);
+  return {...row,entries};
+}
+function weeklyWriteTime() { return new Date(Math.floor(performance.timeOrigin+performance.now())).toISOString(); }
+function recordWeeklyProgress(db,actor,projectId,kind,body,sourceId=null) {
+  if(actor.role!=='pm')return;
+  const id=kind==='activity'?sourceId:randomUUID();
+  db.prepare('INSERT INTO workspace_weekly_progress(id,manager_id,project_id,kind,body,source_id,created_at) VALUES(?,?,?,?,?,?,?)')
+    .run(id,actor.memberId || actor.subject,projectId,kind,body,sourceId,weeklyWriteTime());
+}
+function weeklySources(db,actor,week,workspace) {
+  const manager=actor.memberId || actor.subject,allowed=new Map(workspace.projects.map(p=>[p.id,p.name]));
+  const end=new Date(Date.parse(week+'T00:00:00Z')+6*86400000).toISOString().slice(0,10);
+  const byProject=new Map();
+  function append(id,item) {
+    if(!allowed.has(id))return;
+    if(!byProject.has(id))byProject.set(id,{projectId:id,projectName:allowed.get(id),logs:[],hours:0});
+    const group=byProject.get(id);
+    group.logs.push(item);
+    if(item.hours!=null)group.hours+=item.hours;
+  }
+  const hours=readWorkhours(db,actor,workspace.projects,new URLSearchParams({member:manager,from:week,to:end})).rows;
+  for(const row of hours)append(row.projectId,{id:row.id,date:row.date,kind:'工时',hours:row.hours,body:row.content});
+  const authors=new Map(db.prepare("SELECT entity_id AS id,acting_subject AS author FROM workspace_developer_actions WHERE entity_type='activity' AND operation='create' AND acting_subject=?").all(actor.subject).map(r=>[r.id,r.author]));
+  const events=db.prepare(`SELECT id,project_id AS projectId,kind,body,date(created_at,'+8 hours') AS day
+    FROM workspace_weekly_progress WHERE manager_id=? AND date(created_at,'+8 hours') BETWEEN ? AND ?
+    AND (kind<>'里程碑' OR source_id IN (SELECT 阶段记录ID FROM 工作台阶段)) ORDER BY created_at,id`).all(manager,week,end);
+  for(const event of events) {
+    if(event.kind==='activity')authors.set(event.id,actor.subject);
+    else append(event.projectId,{id:event.id,date:event.day,kind:event.kind,body:event.body});
+  }
+  for(const row of workspace.activities) {
+    if(!authors.has(row.id))continue;
+    const date=new Date(Date.parse(row.createdAt)+8*3600000).toISOString().slice(0,10);
+    if(date>=week && date<=end)append(row.projectId,{id:row.id,date,kind:'项目'+row.kind,body:row.body});
+  }
+  for(const group of byProject.values()) {
+    group.hours=Math.round(group.hours*10000)/10000;
+    group.logs.sort((a,b)=>b.date.localeCompare(a.date) || a.kind.localeCompare(b.kind,'zh-CN') || a.id.localeCompare(b.id));
+  }
+  return [...byProject.values()].sort((a,b)=>a.projectName.localeCompare(b.projectName,'zh-CN'));
+}
+function storedWeek(db,manager,week) {
+  return unpackWeekly(db.prepare('SELECT '+weeklyColumns+' FROM workspace_weekly_reports WHERE manager_id=? AND week=?').get(manager,week));
+}
+function readWeekly(db,actor,week) {
+
+  if(actor.role==='pm') {
+    const key=actor.memberId || actor.subject;
+    const workspace=authorizedWorkspace(db,actor),report=storedWeek(db,key,week);
+    const allowed=new Set(workspace.projects.map(p=>p.id));
+    if(report)report.entries=report.entries.filter(entry=>!entry.projectId || allowed.has(entry.projectId));
+    return {report,sources:weeklySources(db,actor,week,workspace)};
+  }
+  const roster=new Map();
+  for(const account of actor.directoryAccounts || []) {
+    if(account.role==='pm' && account.enabled!==false) {
+      const id=account.memberId || account.id;
+      roster.set(id,{id,name:account.name,report:null});
+    }
+  }
+  {
+    const reports=db.prepare('SELECT '+weeklyColumns+" FROM workspace_weekly_reports WHERE week=? AND status='submitted'").all(week);
+    const accounts=new Map((actor.directoryAccounts || []).filter(a=>a.role==='pm').map(a=>[a.memberId || a.id,a]));
+    const workspace=reports.length?authorizedWorkspace(db,actor):null;
+    for(const row of reports) {
+      const account=accounts.get(row.managerId);
+      let sources=[];
+      if(account && account.enabled!==false && (!account.memberId || workspace.members.some(m=>m.id===account.memberId))) {
+        const pm={...account,subject:account.id,projectIds:account.projectIds || []};
+        const scope=managerScope(db,pm).projects;
+        sources=weeklySources(db,pm,week,{projects:workspace.projects.filter(p=>scope.has(p.id)),activities:workspace.activities});
+      }
+      roster.set(row.managerId,{id:row.managerId,name:roster.get(row.managerId)?.name || row.managerName,report:unpackWeekly(row),sources});
+    }
+  }
+  return {managers:[...roster.values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'))};
+}
+function saveWeekly(db,actor,week,body) {
+  assertKeys(body,['revision','status','entries']);
+  requireInput(Number.isSafeInteger(body.revision) && body.revision>=0,'请刷新周报后重新填写');
+  requireInput(['draft','submitted'].includes(body.status),'周报状态无效');
+  requireInput(Array.isArray(body.entries),'周报分项格式无效');
+  const manager=actor.memberId || actor.subject;
+  const before=storedWeek(db,manager,week);
+  const workspace=authorizedWorkspace(db,actor),sources=weeklySources(db,actor,week,workspace);
+  const linked=new Set(sources.map(row=>row.projectId));
+  requireInput(body.entries.length>0 || sources.length>0,'请至少添加一个项目或一项其他工作');
+  const existing=new Map((before?.entries || []).filter(entry=>entry.projectId).map(entry=>[entry.projectId,entry]));
+  const allowed=new Map(workspace.projects.map(p=>[p.id,p]));
+  const retained=(before?.entries || []).filter(entry=>entry.projectId && !allowed.has(entry.projectId));
+  const visible=(before?.entries || []).filter(entry=>!entry.projectId || allowed.has(entry.projectId));
+  const seen=new Set();
+  const submitted=body.status==='submitted';
+  const entries=body.entries.map(item=>{
+    requireInput(item && typeof item==='object' && !Array.isArray(item),'项目分项格式无效');
+    if(item.kind==='work') {
+      assertKeys(item,['kind','category','title','progress','plan']);
+      const category=weeklyCategory(item.category);
+      requireInput(['样板间案例制作','公司内部支持事项','客户资料整理','其他'].includes(category),'请选择有效的工作类型');
+      return {kind:'work',category,title:stringValue(item.title,'事项名称',150,submitted && category==='其他'),
+        progress:stringValue(item.progress,'工作内容与产出',3000,submitted),plan:stringValue(item.plan,'后续安排',3000)};
+    }
+    assertKeys(item,['projectId','progress','risks','plan']);
+    const id=item.projectId;
+    requireInput(typeof id==='string' && id.length>0 && !seen.has(id),'每个项目在周报中只能填写一次');
+    seen.add(id);
+    const project=allowed.get(id),prior=existing.get(id);
+    if(!project || (project.closed && !linked.has(id) && !prior))throw new HttpError(403,'该项目不在当前项目经理的可填范围内，请刷新后重试');
+    return {projectId:id,projectName:project?.name || prior?.projectName || '未命名项目',
+      progress:stringValue(item.progress,'本周进展',3000,submitted && !linked.has(id)),
+      risks:stringValue(item.risks,'风险与协助',3000),
+      plan:stringValue(item.plan,'下周计划',3000,submitted && !linked.has(id))};
+  });
+  if(before && before.status===body.status && JSON.stringify(visible)===JSON.stringify(entries))return {report:{...before,entries:visible},sources};
+  if((before?.revision || 0)!==body.revision) throw new HttpError(409,'该周报已在其他窗口更新，请保留当前文字并重新打开最新周报');
+  if(before?.status==='submitted' && !submitted)throw new HttpError(409,'已提交的周报请通过“提交更新”保存');
+  const revision=body.revision+1,updatedAt=weeklyWriteTime();
+  db.prepare(`INSERT INTO workspace_weekly_reports(manager_id,week,manager_name,status,entries,revision,updated_at)
+    VALUES(?,?,?,?,?,?,?) ON CONFLICT(manager_id,week) DO UPDATE SET
+    manager_name=excluded.manager_name,status=excluded.status,entries=excluded.entries,
+    revision=excluded.revision,updated_at=excluded.updated_at`).run(manager,week,actor.name,body.status,JSON.stringify([...entries,...retained]),revision,updatedAt);
+  return {report:{managerId:manager,managerName:actor.name,week,status:body.status,entries,revision,updatedAt},sources};
+}
+
 async function handleWorkspace(req,res,database,actor,minutes,legacy) {
   const send = (status,data) => {
     const text = JSON.stringify(data);
@@ -526,7 +659,7 @@ async function handleWorkspace(req,res,database,actor,minutes,legacy) {
       const payload=write?await readBody(req,actor.origin,section==='workload'?8*1024*1024:1024*1024):{};
       const result=withDb(database,write,db=>{
         assertCurrent(actor);authorizedProject(db,actor,projectId,write);
-        return planningRequest(db,{projectId,section,action,fileId,method:req.method,payload,actor},{projectOf,rememberProject,checkVersion});
+        return planningRequest(db,{projectId,section,action,fileId,method:req.method,payload,actor},{projectOf,rememberProject,checkVersion,onProgress:(id,body,stageId)=>recordWeeklyProgress(db,actor,id,'里程碑',body,stageId)});
       });
       if (result.file) {
         const file=result.file;
@@ -569,6 +702,15 @@ async function handleWorkspace(req,res,database,actor,minutes,legacy) {
       }));
     }
     const editMatch = /^\/api\/workspace\/(projects|milestones|ops|payments)\/([A-Za-z0-9_-]{1,128})$/.exec(route);
+    if(route==='/api/workspace/weekly-reports') {
+      const query=new URLSearchParams(req.url.split('?')[1]),week=query.get('week');
+      requireInput([...query.keys()].length===1 && week && validDate(week) && new Date(week+'T00:00:00Z').getUTCDay()===1,'请选择有效的周报周期');
+      if(req.method==='GET')return send(200,withDb(database,false,db=>readWeekly(db,actor,week)));
+      if(req.method!=='PUT')throw new HttpError(405,'周报只支持读取和保存');
+      if(actor.role!=='pm' || !(actor.memberId || actor.subject))throw new HttpError(403,'请使用项目经理身份填写本人周报');
+      const body=await readBody(req,actor.origin,2*1024*1024);
+      return send(200,withDb(database,true,db=>{assertCurrent(actor);return saveWeekly(db,actor,week,body);}));
+    }
     if (route === '/api/workspace') {
       if (!['GET','HEAD'].includes(req.method)) throw new HttpError(405,'操作方式不正确');
       return send(200,withDb(database,false,db => viewWorkspace(db,actor)));
@@ -617,10 +759,10 @@ async function handleWorkspace(req,res,database,actor,minutes,legacy) {
           validDate,stringValue,once,requestHash});
       } else if (editMatch) {
         const [, kind, id] = editMatch;
-        if (kind==='milestones') saved=updateSingleStage(db,id,payload,{projectOf,rememberProject,checkVersion});
+        if (kind==='milestones') saved=updateSingleStage(db,id,payload,{projectOf,rememberProject,checkVersion,onProgress:(pid,body,stageId)=>recordWeeklyProgress(db,actor,pid,'里程碑',body,stageId)});
         else saved = kind === 'projects' ? editProject(db,id,payload,actor) : editService(db,serviceTypes[kind],id,payload);
       } else if (route === '/api/workspace/activities') {
-        saved = addActivity(db,payload);
+        saved = addActivity(db,payload,actor);
       } else {
         saved = createProject(db,payload);
         if (actor.role === 'pm' && saved.status === 201) {

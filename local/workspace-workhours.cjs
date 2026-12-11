@@ -214,7 +214,7 @@ function readWorkhourAnalysis(db,actor,projects,query=new URLSearchParams()) {
     (key!=='scopeProject' && query.getAll(key).length>1)) fail(400,'投入分析筛选参数无效');
   const date=query.get('date') || new Date(Date.now()+8*3600000).toISOString().slice(0,10);
   if (!validDate(date)) fail(400,'请选择有效的分析日期');
-  const from=query.get('from') || offset(date,-6),to=query.get('to') || date;
+  const from=query.get('from') || offset(date,-13),to=query.get('to') || date;
   const weekFrom=query.get('weekFrom') || offset(date,-27),weekTo=query.get('weekTo') || date;
   if (![from,to,weekFrom,weekTo].every(validDate) || from>to || weekFrom>weekTo) fail(400,'投入区间须为顺序正确的有效日期');
   if ((Date.parse(to)-Date.parse(from))/dayMillis>=62) fail(400,'日热力图最多选择 62 天');

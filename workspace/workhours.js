@@ -47,7 +47,7 @@ export async function openWorkhourForm(ctx,{projectId='',memberId='',date='',dat
     if(!model.projects.some(p=>!p.closed)) {ctx.toast('当前账号没有可填报工时的项目');return;}
     const latest=record && model.rows.find(row=>row.id===record.id);
     if(record && !latest){ctx.toast('这条工时已变更，请刷新后再编辑');return;}
-    formDialog(ctx,model,projectId,latest,validDate(date)?date:today(),memberId,afterSave);
+    formDialog(ctx,model,projectId,latest,validDate(date)?date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(performance.timeOrigin+performance.now()),memberId,afterSave);
   } catch(error) {if(anchor?.isConnected)ctx.toast(error.message);}
   finally {trigger?.removeAttribute('aria-busy');if(opening===pendingOpen)pendingOpen=null;}
 }
@@ -135,7 +135,7 @@ function formDialog(ctx,data,projectId,record,workDate,memberId,afterSave) {
   dialog.addEventListener('close',()=>{
     window.removeEventListener('beforeunload',leaving);
     dialog.remove();
-    if (saved) Promise.resolve().then(afterSave || (()=>ctx.reload())).catch(err=>ctx.toast(err.message));
+    if (saved) Promise.resolve().then(()=>afterSave?afterSave(record?.date || f.date.value):ctx.reload()).catch(err=>ctx.toast(err.message));
   },{once:true});
   form.addEventListener('submit',async e=>{
     e.preventDefault();
@@ -233,8 +233,11 @@ export async function renderWorkhours(ctx) {
   const projectsById=new Map(ctx.data.projects.map(p=>[p.id,p]));
   const title=page.querySelector('.hours-page-title');
   title.insertAdjacentHTML('beforeend',workhourButton(ctx,'data-hour="add"'));
+  if(ctx.session.user.role==='pm')title.insertAdjacentHTML('beforeend','<a class="rec-btn" data-report-link href="#/weekly'+(from && from===to?'?week='+encodeURIComponent(from):'')+'">我的周报</a>');
   const addButton=title.querySelector('button');
-  const refresh=async()=>{
+  const refresh=async savedDate=>{
+    const link=title.querySelector('[data-report-link]');
+    if(link && validDate(savedDate)){link.href='#/weekly?week='+savedDate;link.textContent='查看填报当周周报';}
     await ctx.reload({draw:false});
     if(!host.isConnected)return;
     data=await request(ctx,api);

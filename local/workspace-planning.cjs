@@ -51,7 +51,7 @@ function setLaunchDate(stage,row,before) {
   stage.planDate=dateChanged?date:before.planDate || '';
   stage.actualDate=dateChanged?'':before.actualDate || '';
 }
-function storeStage(db,project,row,before) {
+function storeStage(db,project,row,before,onProgress) {
   if (!row || typeof row!=='object' || Array.isArray(row)) fail(400,'阶段内容格式无效');
   const stage={},fields={},patch={};
   for (const [key,label] of Object.entries(keys)) {
@@ -79,13 +79,16 @@ function storeStage(db,project,row,before) {
   if (!launch) validatePlan({type:'milestone',fields,patch,create:!before || isLaunchStage(before.name),
     normalizeDate:v=>v || '',choice:v=>v});
   if (!before && !stage.status) stage.status='未开始';
+  const stageId=before?.id || 'stage-'+randomUUID();
   db.prepare(`INSERT INTO workspace_plan_stages(id,project_id,local_stage,name,plan_start,due_on,owner_id,status,actual_date,deliverable,revision,updated_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,plan_start=excluded.plan_start,
     due_on=excluded.due_on,owner_id=excluded.owner_id,status=excluded.status,actual_date=excluded.actual_date,
     deliverable=excluded.deliverable,revision=excluded.revision,updated_at=excluded.updated_at`).run(
-    before?.id || 'stage-'+randomUUID(),project.id,before?0:1,stage.name,stage.planStart,stage.planDate,
+    stageId,project.id,before?0:1,stage.name,stage.planStart,stage.planDate,
     owners.length>1?JSON.stringify(owners):owners[0] || '',stage.status,
     stage.actualDate,stage.deliverable,(before?.revision || 0)+1,new Date().toISOString());
+  const summary=!before?'新增里程碑':Object.entries(patch).map(([label,val])=>label+'：'+(val || '已清空')).join('，');
+  onProgress?.(project.id,stage.name+' · '+summary,stageId);
 }
 function savePlan(db,project,payload,helpers,actor) {
   const stages=readStages(db,project.id);
@@ -123,7 +126,7 @@ function savePlan(db,project,payload,helpers,actor) {
     if (!row || row.id && (!index.has(row.id) || seen.has(row.id))) fail(400,'阶段编号重复或不属于当前项目');
     if (!row.id && names.has(row.name?.trim())) fail(400,'新增阶段与已有阶段重名，请核对编号');
     if (row.id) seen.add(row.id); else names.add(row.name?.trim());
-    storeStage(db,project,row,index.get(row.id));
+    storeStage(db,project,row,index.get(row.id),helpers.onProgress);
   }
   return plan(db,project);
 }
@@ -134,7 +137,7 @@ function updateSingleStage(db,id,payload,helpers) {
   const project=helpers.projectOf(db,parent.id), before=readStages(db,parent.id).find(s=>s.id===id);
   if (payload.revision!==before.revision) fail(409,'阶段已修改，请刷新');
   helpers.rememberProject(db,parent.id,payload.version);
-  storeStage(db,project,{status:payload.status,planDate:payload.dueOn,actualDate:payload.actualDate,launchDate:payload.launchDate},before);
+  storeStage(db,project,{status:payload.status,planDate:payload.dueOn,actualDate:payload.actualDate,launchDate:payload.launchDate},before,helpers.onProgress);
   const stage=presentStage(readStages(db,parent.id).find(s=>s.id===id));
   return {status:200,data:{milestone:{...stage,projectId:parent.id,dueOn:stage.planDate}}};
 }

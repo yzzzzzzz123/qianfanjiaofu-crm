@@ -1,3 +1,4 @@
+import {renderViewLinks} from './board-workspace.js';
 import {ganttScale,resolveStageDates} from './stage-dates.js';
 import {bindGanttCursor} from './gantt-controls.js';
 import {isProjectOnlyPerson} from './auth.js';
@@ -190,7 +191,7 @@ function overviewPanel(ctx,data,ranked,detail,link) {
     ['已评估投入',knownTotal(data.projects,'estimatedDays','待评估'),estimated?'人天':'',(data.projects.length-estimated)+' 个项目评估待补'],
     ['当前项目',data.projects.length,'个','关闭留档项目不参与统计']
   ];
-  const cards='<div class="dash-summary">'+metrics.map(([name,value,unit,note])=>'<div><span>'+name+'</span><strong>'+value+(unit?'<small>'+unit+'</small>':'')+'</strong><span>'+note+'</span></div>').join('')+'</div>';
+  const cards='<div class="dash-summary">'+metrics.map(([name,value,unit,note],i)=>'<div><span>'+name+'</span><i class="board-kpi-icon" aria-hidden="true">'+ctx.icon(['alert','clock','stages','briefcase'][i],16)+'</i><strong>'+value+(unit?'<small>'+unit+'</small>':'')+'</strong><span>'+note+'</span></div>').join('')+'</div>';
   const categories='<div class="dash-issues">'+groups.map(([k,label,test])=>'<a href="'+link('all',{problem:k})+'" '+(selected?.[0]===k?'aria-current="true"':'')+'>'+label+' <strong>'+ranked.filter(test).length+'</strong></a>').join('')+'</div>';
   const rows=(chosen?items:items.slice(0,5)).map(({p,h})=>{
     const labels=[[/阶段延期/,'里程碑延期'],[/项目延期/,'项目超期'],[/到期未回/,'应收逾期'],[/超出预计/,'超出预计人天'],[/开放高风险/,'高风险'],[/合同未补签/,'未补签'],[/客户确认/,'缺确认材料']];
@@ -511,6 +512,7 @@ export function addDashboard(ctx,scope,stagePanel) {
   const nav='<nav class="dash-tabs overview-tabs" aria-label="总览分区">'+Object.entries(names).map(([k,title])=>'<a href="'+link(k)+'" '+(k===section?'aria-current="page"':'')+'>'+title+'</a>').join('')+'</nav>';
   if(section==='daily'){
     host.innerHTML=nav+'<section data-daily>正在读取工时…</section>';
+    renderViewLinks(host.querySelector('.overview-tabs'));
     const daily=host.querySelector('[data-daily]');
     import('./workhours-analysis.js').then(mod=>{if(daily.isConnected)mod.renderHourAnalysis(daily,ctx,q);}).catch(error=>{daily.textContent=error.message;});
     return;
@@ -534,6 +536,7 @@ export function addDashboard(ctx,scope,stagePanel) {
   if(finance)content=financePanel(ctx,data,stagePanel);
   if(section==='service')content=servicePanel(ctx,data,detail);
   host.innerHTML=nav+filters+content;
+  renderViewLinks(host.querySelector('.overview-tabs'));
   if(finance){
     const list=host.querySelector('#finance-pay-list'),toggle=host.querySelector('.finance-expand');
     function clamp(){toggle.hidden=list.scrollHeight<=380;list.classList.toggle('finance-clamped',!toggle.hidden && toggle.getAttribute('aria-expanded')==='false');}

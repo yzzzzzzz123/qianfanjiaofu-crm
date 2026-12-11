@@ -274,7 +274,7 @@ function createWorkspaceAuth(projectRoot, { fetchImpl=global.fetch, now=Date.now
         sessions.delete(hash(session));actor=null;
       }
       if (actor?.role==='owner' && allowed) actor.directoryAccounts=allowed.members.filter(m=>m.accountId && m.role!=='developer')
-        .map(m=>({id:m.accountId,memberId:m.memberId,name:m.name || '',role:m.role,directoryEnabled:m.directoryEnabled}));
+        .map(m=>({id:m.accountId,memberId:m.memberId,name:m.name || '',role:m.role,directoryEnabled:m.directoryEnabled,enabled:m.enabled,projectIds:m.projectIds || []}));
       if (actor?.role==='owner' && allowed) actor.legacyIdentities=allowed.members.filter(m=>m.memberId)
         .map(m=>({memberId:m.memberId,userId:m.userId,unionId:m.unionId}));
       function redirect(location) {

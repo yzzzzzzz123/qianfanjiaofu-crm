@@ -1,3 +1,4 @@
+import {renderCreate} from './board-workspace.js';
 import {selectDashboard,addDashboard} from './dashboard.js';
 const stageOrder=['立项','需求方案','执行交付','验收','已结项','运维中','暂停'];
 const palette=['#1269ba','#245990','#2461d7','#233f63','#6c9ace'];
@@ -50,11 +51,11 @@ export function renderOverview(ctx) {
   ctx.root.innerHTML='<div class="ov-page"><header class="ov-page-head"><div><h1>'+
     (daily?'项目经理每日分析':'总览看板')+'</h1>'+(daily?'<p class="ov-asof">按天查看经理本人和负责项目的团队投入</p>':
     date?'<p class="ov-asof">数据截至 <time datetime="'+ctx.escapeHtml(date)+'">'+ctx.escapeHtml(date)+'</time></p>':'')+'</div>'+
-    '<button type="button" class="rec-btn rec-primary" data-overview-create-project>'+ctx.icon('plus')+'<span>新建项目</span></button></header>'+
+    '<div data-board-create></div></header>'+
     '<div class="dashboard-content"></div></div>';
   const groups=groupStages(scope.data.projects);
   addDashboard(ctx,scope,()=>stagePanel(groups,scope.data.projects.length,ctx));
-  ctx.root.querySelector('[data-overview-create-project]').onclick=ctx.openProject;
+  renderCreate(ctx.root.querySelector('[data-board-create]'),ctx.openProject,ctx.icon);
   const ring=ctx.root.querySelector('.ov-ring');
   if (ring) paintRing(ring,groups,scope.data.projects.length);
   for (const button of ctx.root.querySelectorAll('[data-stage]')) {

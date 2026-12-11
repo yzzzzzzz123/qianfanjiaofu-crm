@@ -42,11 +42,16 @@ function restartWorkspace() {
   restartingView = true;
   document.getElementById('frame').hidden = true;
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-  const section=location.hash.match(/^#\/(minutes|workhours|payments|ops|projects|activities|team|milestones|comms|risks|customerIssues)(?:[/?]|$)/)?.[1];
-  history.replaceState(history.state, '', appUrl() + location.search + '#/' + (section || 'overview'));
+  const section=location.hash.match(/^#\/(minutes|workhours|weekly|payments|ops|projects|activities|team|milestones|comms|risks|customerIssues)(?:[/?]|$)/)?.[1];
+  const week=section==='weekly'?new URLSearchParams(location.hash.split('?')[1]).get('week'):null;
+  const query=week?'?'+new URLSearchParams({week}):'';
+  history.replaceState(history.state, '', appUrl() + location.search + '#/' + (section || 'overview')+query);
   location.reload();
 }
 
+export const weeklyChangeKey='delivery-weekly-change:'+(globalThis.location?.pathname || '');
+export let weeklyChanges=null;
+try {if(typeof window!=='undefined')weeklyChanges=new BroadcastChannel(weeklyChangeKey);} catch { /* Storage events cover browsers without broadcast channels. */ }
 export async function workspaceFetch(session, path, options = {}) {
   const headers = new Headers(options.headers);
   if (session?.developer) headers.set('X-Delivery-View',session.developer.activeId);
@@ -54,6 +59,10 @@ export async function workspaceFetch(session, path, options = {}) {
   if (response.status === 409 && (await response.clone().json().catch(()=>null))?.code === 'VIEW_CHANGED') {
     restartWorkspace();
     throw new LoginError('业务身份已切换，正在重新读取工作台。');
+  }
+  if(response.ok && ['POST','PUT','PATCH','DELETE'].includes(options.method) && path.startsWith('api/workspace/')) {
+    if(weeklyChanges)weeklyChanges.postMessage('updated');
+    else try {localStorage.setItem(weeklyChangeKey,crypto.randomUUID());} catch { /* Re-read on next visit if storage is unavailable. */ }
   }
   return response;
 }

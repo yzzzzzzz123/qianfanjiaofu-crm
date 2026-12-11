@@ -98,6 +98,10 @@ def bundle(root):
     def collect(name):
         if name in modules:return
         code=(root/name).read_text('utf-8-sig')
+        if name=='workspace/stage-dates.js':
+            exports=re.findall(r'^export (?:const|function) (\w+)',code,re.M)
+            code=re.sub(r'^export (?=const |function )','',code,flags=re.M)
+            code+='\nmodule.exports={'+','.join(exports)+'};'
         modules[name]=code
         for dep in re.findall(r"""require\(['"]([^'"]+)['"]\)""",code):
             if dep.startswith('node:'):

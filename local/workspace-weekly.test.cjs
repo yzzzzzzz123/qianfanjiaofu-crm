@@ -1,0 +1,71 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {randomUUID}=require('node:crypto');
+const {fixture}=require('./workspace-test-fixture.cjs');
+const url='/weekly-reports?week=2026-12-07';
+const work={kind:'work',category:'其他',title:'复核验收材料',progress:'复核完毕',plan:''};
+
+test('经理草稿本人可见，管理员只读已提交周报，重复提交与过期修改分别处理',async t=>{
+  const {call,owner,pm,other,db}=fixture(t);
+  owner.directoryAccounts=[pm,other].map(m=>({id:m.subject,memberId:m.memberId,name:m.name,role:m.role}));
+  const put=(actor,revision,status,entries)=>call(actor,'PUT',url,{revision,status,entries});
+  const admin=async()=>(await call(owner,'GET',url)).data.managers;
+  assert.equal((await admin()).length,2);
+  assert.equal((await call(pm,'GET','/weekly-reports?week=2026-12-08')).status,400);
+  assert.equal((await put(owner,0,'draft',[work])).status,403);
+  assert.equal((await put(pm,0,'draft',[])).status,400);
+  assert.equal((await put(pm,0,'submitted',[{...work,title:''}])).status,400);
+  assert.equal((await put(pm,0,'submitted',[{projectId:'a',progress:'有进展',plan:''}])).status,400);
+  assert.equal((await put(pm,0,'draft',[{projectId:'b',progress:'',plan:''}])).status,403);
+  assert.equal((await put(pm,0,'draft',[work])).data.report.revision,1);
+  assert.ok((await admin()).every(m=>m.report===null));
+  assert.equal((await call(other,'GET',url)).data.report,null);
+  const submitted=await put(pm,1,'submitted',[work]);
+  assert.equal(submitted.data.report.revision,2);
+  assert.deepEqual((await put(pm,1,'submitted',[work])).data.report,submitted.data.report);
+  assert.equal((await put(pm,1,'submitted',[{...work,progress:'过期'}])).status,409);
+  assert.equal((await put(pm,2,'draft',[work])).status,409);
+  assert.equal((await put(pm,2,'submitted',[{...work,progress:'已完善'}])).data.report.revision,3);
+  assert.equal((await admin()).find(m=>m.id==='ma').report.entries[0].progress,'已完善');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM workspace_weekly_reports').get().n,1);
+});
+
+test('上海周界、实际投入人员、本人跟进与撤销的来源在已提交后重新归集',async t=>{
+  const {call,add,db,pm,other,version}=fixture(t);
+  const shared={...other,projectIds:['a']};
+  db.prepare('INSERT INTO project_members VALUES(?,?,?,?,?)').run(version,'a','mb','项目经理',1);
+  const input={projectId:'a',memberId:'ma',date:'2026-12-13',workType:'项目管理',hours:2.5,content:'测试验收',requestId:randomUUID()};
+  for(let i=0;i<2;i++)assert.ok([200,201].includes((await add(pm,'workhours',input)).status));
+  assert.equal((await add(pm,'workhours',{...input,requestId:randomUUID(),memberId:'mb',hours:1.5})).status,201);
+  const event=await add(pm,'activities',{projectId:'a',kind:'跟进',body:'周末验收'});
+  assert.equal(event.status,201);
+  const id=event.data.activity.id;
+  const setTime=(ts)=>{db.prepare('UPDATE workspace_activities SET created_at=? WHERE id=?').run(ts,id);db.prepare('UPDATE workspace_weekly_progress SET created_at=? WHERE id=?').run(ts,id);};
+  setTime('2026-12-13T15:59:59Z');
+  const read=async(actor,path=url)=>(await call(actor,'GET',path)).data.sources;
+  const before=await read(pm);
+  assert.equal(before[0].hours,2.5);
+  assert.deepEqual(before[0].logs.map(l=>l.body).sort(),['周末验收','测试验收'].sort());
+  assert.equal((await read(shared))[0].hours,1.5);
+  assert.equal((await read(shared))[0].logs.length,1);
+  assert.equal((await call(pm,'PUT',url,{revision:0,status:'submitted',entries:[]})).status,200);
+  setTime('2026-12-13T16:00:00Z');
+  assert.equal((await read(pm))[0].logs.length,1);
+  assert.equal((await read(pm,'/weekly-reports?week=2026-12-14'))[0].logs[0].date,'2026-12-14');
+  db.prepare('DELETE FROM workspace_activities WHERE id=?').run(id);
+  assert.deepEqual(await read(pm,'/weekly-reports?week=2026-12-14'),[]);
+});
+
+test('项目转交后经理不可读写原项目，其他工作修订保留管理员可见的历史记录',async t=>{
+  const {call,owner,pm,other,db}=fixture(t);
+  owner.directoryAccounts=[{...pm,id:pm.subject}];
+  const original={projectId:'a',progress:'交付资料已归档',plan:'组织验收',risks:''};
+  assert.equal((await call(pm,'PUT',url,{revision:0,status:'submitted',entries:[original,work]})).status,200);
+  db.prepare('DELETE FROM project_members WHERE project_id=? AND member_id=?').run('a','ma');
+  assert.deepEqual((await call(pm,'GET',url)).data.report.entries,[work]);
+  assert.equal((await call(pm,'PUT',url,{revision:1,status:'submitted',entries:[original]})).status,403);
+  assert.equal((await call(pm,'PUT',url,{revision:1,status:'submitted',entries:[{...work,progress:'更新'}]})).status,200);
+  assert.equal((await call(owner,'GET',url)).data.managers[0].report.entries.find(e=>e.projectId==='a').progress,original.progress);
+  assert.equal((await call(other,'GET',url)).data.report,null);
+});

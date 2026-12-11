@@ -8,16 +8,17 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
-MODULES = ["总览", "项目", "工时填报", "客户沟通", "风险", "回款", "运维", "已关闭项目", "设置"]
+MODULES = ["总览", "项目", "工时填报", "项目周报", "客户沟通", "风险", "回款", "运维", "已关闭项目", "设置"]
 
 
 def check_navigation(page, base):
     page.goto(base + "/#/overview")
     desktop = page.locator("#navigation")
     mobile = page.locator("#mobile-nav")
-    expect(desktop.locator("a .nav-label")).to_have_text(MODULES)
     expect(desktop.locator("a")).to_have_count(len(MODULES))
-    expect(desktop.locator("a[aria-current=page] .nav-label")).to_have_text("总览")
+    assert desktop.locator("a").evaluate_all("(links) => links.map(a => a.getAttribute('aria-label'))") == MODULES
+    expect(desktop.locator("a")).to_have_count(len(MODULES))
+    expect(desktop.locator("a[aria-current=page]")).to_have_attribute("aria-label", "总览")
     expect(mobile).to_be_hidden()
 
     page.set_viewport_size({"width": 375, "height": 812})
@@ -25,7 +26,8 @@ def check_navigation(page, base):
     more = mobile.get_by_role("button", name="更多模块", exact=True)
     more.click()
     expect(desktop.get_by_role("link")).to_have_count(len(MODULES))
-    expect(desktop.locator("a .nav-label")).to_have_text(MODULES)
+    expect(desktop.locator("a")).to_have_count(len(MODULES))
+    assert desktop.locator("a").evaluate_all("(links) => links.map(a => a.getAttribute('aria-label'))") == MODULES
     desktop.get_by_role("link", name="客户沟通", exact=True).click()
     expect(mobile.get_by_role("link")).to_have_text(["总览", "项目", "客户沟通"])
     expect(more).to_be_visible()
@@ -34,13 +36,14 @@ def check_navigation(page, base):
     expect(mobile.locator("a[aria-current=page]")).to_have_text("客户沟通")
     expect(mobile.get_by_role("link")).to_have_count(3)
     more.click()
-    expect(desktop.locator("a[aria-current=page] .nav-label")).to_have_text("客户沟通")
-    expect(desktop.locator("a .nav-label")).to_have_text(MODULES)
+    expect(desktop.locator("a[aria-current=page]")).to_have_attribute("aria-label", "客户沟通")
+    expect(desktop.locator("a")).to_have_count(len(MODULES))
+    assert desktop.locator("a").evaluate_all("(links) => links.map(a => a.getAttribute('aria-label'))") == MODULES
 
     page.set_viewport_size({"width": 1280, "height": 800})
     page.goto(base + "/#/minutes")
     expect(page.get_by_role("heading", name="钉钉听记", exact=True)).to_be_visible()
-    expect(desktop.locator("a[aria-current=page] .nav-label")).to_have_text("客户沟通")
+    expect(desktop.locator("a[aria-current=page]")).to_have_attribute("aria-label", "客户沟通")
     picker = page.get_by_role("combobox", name="切换业务身份")
     expect(page.locator(".minute-record .minute-title")).to_have_count(2)
     expect(page.locator(".minute-connections")).to_have_count(0)
@@ -80,7 +83,7 @@ def check_navigation(page, base):
     picker.select_option(label="经理a · 项目经理")
     expect(page.locator(".minute-record .minute-title")).to_have_text(["经理a个人会议"])
     expect(page.get_by_role("button", name="连接钉钉账号", exact=True)).to_be_visible()
-    expect(desktop.locator("a[aria-current=page] .nav-label")).to_have_text("客户沟通")
+    expect(desktop.locator("a[aria-current=page]")).to_have_attribute("aria-label", "客户沟通")
     expect(page.get_by_role("combobox", name="筛选听记所属成员")).to_have_count(0)
     colleague = next(source for source in admin_data["sources"] if source["ownerName"] == "经理b")
     denied = page.evaluate("""async ({view,owner,source}) => {
@@ -149,6 +152,7 @@ def check_remote_minutes_authorization(page, base):
     page.unroute("**/api/workspace/minutes/poll", poll)
     page.context.clear_permissions()
     page.get_by_role("combobox", name="切换业务身份").select_option(label="管理员 · 管理员")
+    expect(page.get_by_role("combobox", name="筛选听记所属成员")).to_be_visible()
     expect(page.locator(".minute-connections")).to_have_count(0)
 
 
@@ -157,7 +161,7 @@ def check_workhours(page, base):
     tabs = page.get_by_role("navigation", name="工时栏目")
     tabs.get_by_role("link", name="成员与项目").click()
     expect(tabs.locator("[aria-current=page]")).to_have_text("成员与项目")
-    expect(page.locator("#navigation [aria-current=page] .nav-label")).to_have_text("工时填报")
+    expect(page.locator("#navigation [aria-current=page]")).to_have_attribute("aria-label", "工时填报")
     tabs.get_by_role("link", name="填报明细").click()
     for title in ["填报明细", "按工作类型", "按项目投入"]:
         expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
@@ -359,7 +363,7 @@ def check_original_action_positions(page, base):
         heat = page.locator(".hours-detail").filter(has=page.get_by_role("heading", name="项目经理工作量热力图"))
         scope = heat.get_by_role("group", name="热力图投入范围")
         expect(scope).to_be_visible()
-        expect(heat.get_by_role("group", name="工作量日期范围").get_by_role("button")).to_have_text(["近 7 天", "近 30 天", "近 60 天"])
+        expect(heat.get_by_role("group", name="工作量日期范围").get_by_role("button")).to_have_text(["近 7 天", "近 14 天", "近 30 天", "近 60 天"])
         scope.get_by_role("button", name="负责项目的团队").click()
         expect(scope.get_by_role("button", name="负责项目的团队")).to_have_attribute("aria-pressed", "true")
     page.set_viewport_size({"width": 1280, "height": 800})
@@ -368,7 +372,7 @@ def check_original_action_positions(page, base):
 def check_daily_alignment(page, base):
     page.goto(base + "/#/overview?section=daily&date=2025-05-07")
     heat = page.locator(".wc-day-table")
-    expect(heat.locator("thead .wc-date-heading")).to_have_count(60)
+    expect(heat.locator("thead .wc-date-heading")).to_have_count(14)
     expect(page.locator(".daily-metric-personal strong")).to_have_text("6 小时")
     page.get_by_role("button", name="后一天").evaluate("(button) => { button.click(); button.click(); }")
     date = page.get_by_label("工作日期", exact=True)
@@ -415,7 +419,7 @@ def check_overview(page, base):
     for label, headings in panels.items():
         nav.get_by_role("link", name=label, exact=True).click()
         expect(nav.locator("[aria-current=page]")).to_have_text(label)
-        expect(page.locator("#navigation [aria-current=page] .nav-label")).to_have_text("总览")
+        expect(page.locator("#navigation [aria-current=page]")).to_have_attribute("aria-label", "总览")
         for heading in headings:
             expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
         if label == "交付与进度":
@@ -449,11 +453,11 @@ def main():
             page.goto(fixture["url"] + "/#/payments?sort=stage&direction=asc")
             page.wait_for_load_state("networkidle")
             first_page = page.locator("table").filter(has=page.get_by_role("link", name="期次"))
-            expect(first_page.locator("tbody tr")).to_have_count(15)
-            page.get_by_role("link", name="下一页").click()
-            expect(first_page.locator("tbody tr")).to_have_count(1)
+            expect(first_page.locator("tbody tr")).to_have_count(10)
+            page.get_by_role("navigation", name="分期记录分页").get_by_role("link", name="下一页").click()
+            expect(first_page.locator("tbody tr")).to_have_count(6)
             expect(first_page).to_contain_text("验收款 16")
-            page.get_by_role("link", name="上一页").click()
+            page.get_by_role("navigation", name="分期记录分页").get_by_role("link", name="上一页").click()
             target = first_page.locator("tr").filter(has_text="验收款 01")
             target.get_by_role("button", name="编辑", exact=True).click()
             dialog = page.locator("dialog.rec-dialog")
@@ -500,7 +504,7 @@ def main():
             expect(detail.get_by_role("button", name="关联项目")).to_have_count(0)
             assert not errors, errors
             browser.close()
-        print("PASS: nine modules, five overview sections, mobile navigation, workload charts, in-place workhour saves, customer minutes, account switching, pagination and concurrent saves")
+        print("PASS: ten modules, five overview sections, mobile navigation, workload charts, in-place workhour saves, customer minutes, account switching, pagination and concurrent saves")
     finally:
         server.stdin.close()
         server.wait(timeout=15)

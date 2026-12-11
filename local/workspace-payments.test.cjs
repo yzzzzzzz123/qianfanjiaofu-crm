@@ -62,6 +62,45 @@ test('分期逐笔实收收齐整个合同可确定余额，历史原始分期�
   }
 });
 
+test('导入计划和单独录入的尾款可逐笔核对，未知与有歧义的分期继续待核实',()=>{
+  const plans=[
+    {id:'first',stage:'首付款',due:107555,received:107555,originalReceived:107555,imported:1},
+    {id:'plan',stage:'尾款',due:10440,received:null,originalReceived:null,imported:1,dueDate:'2026-12-01'},
+  ];
+  const receipt={id:'receipt',stage:'尾款',due:10440,received:10440,receivedDate:'2026-12-08'};
+  function rollup(rows,historic=107555,contract=117995,deleted=[]) {
+    const p={id:'p',contract,collected:historic};
+    const payments=rows.map(r=>({projectId:'p',...r}));
+    attachPaymentTotals([p],payments,'2026-12-11',deleted);
+    return {p,payments};
+  }
+  const {p,payments}=rollup([...plans,receipt]);
+  assert.equal(p.collected,117995);
+  assert.equal(p.contractBalance,0);
+  assert.equal(p.paymentNeedsReview,false);
+  assert.equal(payments[1].separateReceiptId,'receipt');
+  assert.equal(payments[1].received,null);
+  assert.equal(payments[2].received,10440);
+  const partial=rollup([...plans,{...receipt,received:5000.25}]);
+  assert.equal(partial.p.collected,112555.25);
+  assert.equal(partial.p.contractBalance,5439.75);
+  assert.equal(partial.p.overdue,5439.75);
+  assert.equal(partial.payments[2].dueDate,undefined);
+  for(const input of [
+    [[...plans,{...receipt,stage:'二期'}]], [[...plans,{...receipt,due:11000}]],
+    [[...plans,{...receipt,dueDate:'2026-12-02'}]], [[...plans,receipt,receipt]],
+    [[...plans,receipt],100000], [[...plans,receipt],107555,120000],
+    [[plans[0],{...plans[1],sourceChanged:1},receipt]],
+    [[plans[0],{...plans[1],revision:1},receipt]],
+    [[...plans,receipt],107555,117995,[{projectId:'p',imported:1}]],
+    [[{...plans[0],stage:'尾款',due:10440,received:10440,originalReceived:10440},plans[1],receipt],10440,20880],
+  ]) {
+    const unresolved=rollup(...input);
+    assert.equal(unresolved.p.contractBalance,null);
+    assert.ok(unresolved.payments.every(r=>!r.separateReceiptId));
+  }
+});
+
 test('authorized payment create and edit survive reload without altering imported evidence',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'delivery-payment-'));
   const file=path.join(dir,'test.sqlite3');

@@ -74,11 +74,15 @@ function opsCalendar(ctx,rows) {
     ${o.projectId && ctx.data.projects.some(p=>p.id===o.projectId)?'<a class="rec-btn" href="'+esc(routeToRecord(ctx,'projects',o.projectId,'business'))+'">查看项目</a>':'<small>尚未关联项目</small>'}</p>`).join('')):''}</section>`;
 }
 function paymentStatus(row) {
+  if (row.separateReceiptId) return '计划（实收另录）';
   if (!numberKnown(row.due) || !numberKnown(row.received)) return '待核实';
   if (row.due === 0 && row.received === 0) return '无应收';
   if (row.received > row.due) return '超收';
   if (row.received === row.due) return '已收';
   return row.received > 0 ? '部分回款' : '未收';
+}
+function paymentDueDate(row) {
+  return row.planDueDate ? display(row.planDueDate)+'（计划）' : display(row.dueDate);
 }
 function badge(label) {
   if (!label) return '<span class="rec-muted">—</span>';
@@ -303,9 +307,9 @@ function buildList(ctx) {
         col('','操作',o=>editRow('edit-ops',o.id,'编辑 / 续签')+deleteControl(ctx,'ops',o))]};
   }
   if (route.page==='payments') {
-    const rows=enriched(data.payments).map(r=>({...r,owner:projectFor(r.projectId)?.owner,status:paymentStatus(r)}))
+    const rows=enriched(data.payments).map(r=>({...r,owner:projectFor(r.projectId)?.owner,status:paymentStatus(r),dueDate:r.dueDate || r.planDueDate}))
       .filter(r=>matchesProject(r) && matchesOwner(r) && (!status || status===r.status ||
-        (status==='资料待补' && (r.sourceChanged || r.balance==null || r.balance>0 && !r.dueDate)) ||
+        (status==='资料待补' && !r.separateReceiptId && (r.sourceChanged || r.balance==null || r.balance>0 && !r.dueDate && !r.planDueDate)) ||
         (status==='未回款' && r.balance>0) || (status==='已全额' && r.status==='已收') ||
         (status==='已到期未回款' && r.overdue>0)) && findText(r,['projectName','projectClient','stage','owner'],term));
     const projectsInReport=data.projects.filter(p=>(!query.get('project') || p.id===query.get('project')) && matchesOwner(p) && findText(p,['name','client','owner'],term));
@@ -316,7 +320,7 @@ function buildList(ctx) {
       rowFilters:selectFilter('status','分期状态',['资料待补','未回款','已全额','已到期未回款','部分回款','无应收','超收'],query)+
         (data.projects.length?button(ctx,'payment','添加回款记录','plus'):''),
       cols:[projectCol('payments'),textCol('stage','期次'),numCol('due','分期应收'),numCol('received','分期实收'),numCol('balance','分期余额'),
-        col('status','回款状态',r=>badge(r.sourceChanged?'导入变更待核对':r.status)),textCol('dueDate','应收日期'),numCol('overdue','逾期差额'),textCol('receivedDate','回款日期'),col('','操作',r=>editRow('edit-payment',r.id,'编辑')+deleteControl(ctx,'payments',r))]};
+        col('status','回款状态',r=>badge(r.sourceChanged?'导入变更待核对':r.status)),col('dueDate','应收日期',paymentDueDate),numCol('overdue','逾期差额'),textCol('receivedDate','回款日期'),col('','操作',r=>editRow('edit-payment',r.id,'编辑')+deleteControl(ctx,'payments',r))]};
   }
   if (route.page==='milestones') {
     const rows=enriched(data.milestones).filter(r=>matchesProject(r) && (!status || status===r.status) && findText(r,['projectName','projectClient','name','sourceText'],term));
@@ -456,11 +460,11 @@ function projectPanel(ctx,p,tab,sets) {
       '<div class="project-planning" data-planning="plan">正在读取阶段计划…</div><div data-project-insights></div>';
   }
   if(tab==='business') {
-    const incomplete=sets.payments.some(r=>r.received==null || r.due==null || r.sourceChanged);
+    const incomplete=sets.payments.some(r=>!r.separateReceiptId && (r.received==null || r.due==null || r.sourceChanged));
     const owed=numberKnown(p.overdue) && p.overdue>0?money(p.overdue)+(p.paymentNeedsReview?' · 另有待核实':''):p.paymentNeedsReview?'待核实':money(p.overdue);
     return facts([['合同金额',money(p.contract),'business'],['产品金额',money(p.productAmount),'business'],['开发服务包',money(p.serviceAmount),'business']])+
       head('分期回款记录',action('payment','添加回款记录'))+
-      compactTable(ctx,['期次','应收金额','已回金额','分期余额','逾期差额','回款状态','应收日期','实收日期','操作'],sets.payments.map(r=>[display(r.stage),money(r.due),money(r.received),money(r.balance),money(r.overdue),badge(r.sourceChanged?'导入变更待核对':paymentStatus(r)),display(r.dueDate),display(r.receivedDate),editRow('edit-payment',r.id,'编辑')+deleteControl(ctx,'payments',r)]))+
+      compactTable(ctx,['期次','应收金额','已回金额','分期余额','逾期差额','回款状态','应收日期','实收日期','操作'],sets.payments.map(r=>[display(r.stage),money(r.due),money(r.received),money(r.balance),money(r.overdue),badge(r.sourceChanged?'导入变更待核对':paymentStatus(r)),paymentDueDate(r),display(r.receivedDate),editRow('edit-payment',r.id,'编辑')+deleteControl(ctx,'payments',r)]))+
       head('回款进度','',incomplete?'<small>回款金额待核实</small>':'')+facts([['累计已回',money(p.collected)],['合同余额',p.contractBalance==null?'待核实':money(p.contractBalance)],['已到期未回款',owed],['回款资料',incomplete?'分期回款金额待核实':p.collectionBasis]])+
       head('运维状态')+compactTable(ctx,['运维事项','负责人','到期日期','续签提醒','年运维费','年服务器费'],sets.ops.map(o=>[link(routeToRecord(ctx,'ops',o.id),o.name||o.client),display(o.owner),display(o.expiresOn),badge(dueStatus(o.expiresOn)),money(o.fee),money(o.serverFee)]));
   }

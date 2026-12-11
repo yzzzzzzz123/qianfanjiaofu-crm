@@ -19,9 +19,44 @@ function parseAmount(value) {
   const [integer,decimals='']=String(value).split('.');
   return Number(integer)*100+Number(decimals.padEnd(2,'0'));
 }
+// An imported plan may remain blank when its receipt was saved as a new row.
+// Keep both editable records. Only collapse a uniquely reconciled plan in the totals.
+function reconcileSeparateReceipts(project,items,removed,today) {
+  const plans=items.filter(r=>r.imported);
+  const receipts=items.filter(r=>!r.imported);
+  const pending=plans.filter(r=>r.received==null);
+  if (!pending.length || pending.length!==receipts.length || removed.length ||
+      items.some(r=>r.sourceChanged) || !(project.contract>0) ||
+      plans.some(r=>r.due==null || r.due<0 || (r.received!=null && (r.received<0 || r.received>r.due))) ||
+      plans.reduce((sum,r)=>sum+cents(r.due),0)!==cents(project.contract)) return items;
+  const historicalSum=plans.reduce((sum,r)=>sum+cents(r.originalReceived??0),0);
+  if (project.collected!=null && cents(project.collected)!==historicalSum) return items;
+
+  const stageKey=r=>String(r.stage??'').trim();
+  const matches=new Map();
+  for (const receipt of receipts) {
+    if (!stageKey(receipt) || !(receipt.received>0) || receipt.due==null || receipt.received>receipt.due) return items;
+    const candidates=plans.filter(r=>stageKey(r)===stageKey(receipt) && cents(r.due)===cents(receipt.due) &&
+      (!r.dueDate || !receipt.dueDate || r.dueDate===receipt.dueDate));
+    const plan=candidates[0];
+    if (candidates.length!==1 || plan.received!=null || plan.originalReceived!=null ||
+        plan.receivedDate || plan.revision>0 || matches.has(plan)) return items;
+    matches.set(plan,receipt);
+  }
+  for (const [plan,receipt] of matches) {
+    plan.separateReceiptId=receipt.id;
+    if (!receipt.dueDate && plan.dueDate) {
+      receipt.planDueDate=plan.dueDate;
+      receipt.overdue=plan.dueDate<today?Math.max(0,receipt.balance):0;
+    }
+  }
+  return items.filter(r=>!matches.has(r));
+}
 function attachPaymentTotals(projects,rows,today=chinaDay.format(new Date()),deleted=[]) {
   const grouped=new Map();
   for (const row of rows) {
+    delete row.separateReceiptId;
+    delete row.planDueDate;
     if (!grouped.has(row.projectId)) grouped.set(row.projectId,[]);
     grouped.get(row.projectId).push(row);
     row.balance=row.due==null || row.received==null ? null : (cents(row.due)-cents(row.received))/100;
@@ -29,12 +64,12 @@ function attachPaymentTotals(projects,rows,today=chinaDay.format(new Date()),del
       : row.dueDate<today ? Math.max(0,row.balance) : 0;
   }
   for (const p of projects) {
-    const items=grouped.get(p.id) || [];
+    const removed=deleted.filter(r=>r.projectId===p.id && r.imported);
+    const items=reconcileSeparateReceipts(p,grouped.get(p.id) || [],removed,today);
     const historic=p.collected;
     p.reportedCollected=historic;
     const known=items.filter(r=>r.received!=null);
     const collected=known.reduce((sum,r)=>sum+cents(r.received),0);
-    const removed=deleted.filter(r=>r.projectId===p.id && r.imported);
     const complete=(items.length>0 || removed.length>0) && known.length===items.length;
     const original=[...items.filter(r=>r.imported),...removed];
     const originalSum=original.reduce((sum,r)=>sum+(r.originalReceived==null?0:cents(r.originalReceived)),0);
@@ -57,7 +92,7 @@ function attachPaymentTotals(projects,rows,today=chinaDay.format(new Date()),del
     p.contractBalance=p.contract==null || p.collected==null ? null : (cents(p.contract)-cents(p.collected))/100;
     p.overdue=items.reduce((sum,r)=>sum+cents(r.overdue || 0),0)/100;
     p.paymentNeedsReview=items.length===0 || p.contractBalance==null || items.some(r=>r.sourceChanged || r.balance==null ||
-      r.balance<0 || (r.balance>0 && !r.dueDate));
+      r.balance<0 || (r.balance>0 && !r.dueDate && !r.planDueDate));
   }
   return rows;
 }
